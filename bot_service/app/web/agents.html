@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Agents</title>
+    <link rel="stylesheet" href="{{ static_path }}/styles.css" />
+    <script defer src="{{ static_path }}/manage.js"></script>
+    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1>Agents</h1>
+      <a href="{{ home_path }}">Dashboard</a>
+    </header>
+    <main x-data="AgentManager({{ bot_id }}, '{{ csrf_token }}')">
+      <section class="card">
+        <h2>Agent List</h2>
+        <template x-if="loading">
+          <p>Loading…</p>
+        </template>
+        <template x-if="error">
+          <p class="error" x-text="error"></p>
+        </template>
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Role</th>
+              <th>Tools</th>
+              <th>Order</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="agent in agents" :key="agent.id">
+              <tr>
+                <td x-text="agent.name"></td>
+                <td x-text="agent.role"></td>
+                <td x-text="agent.tools_enabled.join(', ')"></td>
+                <td x-text="agent.order_index"></td>
+                <td>
+                  <button class="secondary" @click.prevent="deleteAgent(agent.id)">Delete</button>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="card">
+        <h2>Create Agent</h2>
+        <form @submit.prevent="createAgent()">
+          <label>
+            Name
+            <input x-model="newAgent.name" required />
+          </label>
+          <label>
+            Role
+            <input x-model="newAgent.role" required />
+          </label>
+          <label>
+            Prompt
+            <textarea x-model="newAgent.prompt_text" required></textarea>
+          </label>
+          <label>
+            Tools (comma separated)
+            <input x-model="newAgent.tools_enabled" placeholder="rag" />
+          </label>
+          <label>
+            Temperature
+            <input type="number" step="0.1" x-model.number="newAgent.temperature" />
+          </label>
+          <label>
+            Max Tokens
+            <input type="number" x-model.number="newAgent.max_tokens" />
+          </label>
+          <label>
+            Order Index
+            <input type="number" x-model.number="newAgent.order_index" />
+          </label>
+          <button type="submit">Create</button>
+        </form>
+      </section>
+    </main>
+    <script>
+      window.__BOT_DASHBOARD_BASE_PATH__ = {{ base_path | tojson }};
+      window.CSRF_TOKEN = "{{ csrf_token }}";
+    </script>
+  </body>
+</html>
+
+

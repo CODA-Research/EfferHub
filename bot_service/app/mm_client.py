@@ -1,0 +1,79 @@
+"""Mattermost client helpers."""
+
+from __future__ import annotations
+
+import logging
+from typing import Any, Dict, List, Optional
+
+from mattermostdriver import Driver
+
+from .config import get_settings
+
+
+logger = logging.getLogger(__name__)
+
+
+class MattermostClient:
+    """Thin wrapper around mattermostdriver with logging and helpers."""
+
+    def __init__(self, bot_token: str) -> None:
+        settings = get_settings()
+        self._driver = Driver(
+            {
+                "url": settings.mattermost_url.host,
+                "scheme": settings.mattermost_scheme,
+                "port": settings.mattermost_port,
+                "token": bot_token,
+                "verify": True,
+                "debug": False,
+            }
+        )
+        self._bot_token = bot_token
+
+    def connect(self) -> None:
+        logger.debug("Initializing Mattermost client")
+        self._driver.login()
+
+    def post_message(self, channel_id: str, message: str, root_id: Optional[str] = None) -> Dict[str, Any]:
+        payload: Dict[str, Any] = {"channel_id": channel_id, "message": message}
+        if root_id:
+            payload["root_id"] = root_id
+        logger.info("Posting message to channel %s", channel_id)
+        return self._driver.posts.create_post(options=payload)
+
+    def upload_file(self, channel_id: str, files: list[bytes], filenames: list[str]) -> Dict[str, Any]:
+        logger.info("Uploading %s files to channel %s", len(files), channel_id)
+        return self._driver.files.upload_file(channel_id, files=files, filenames=filenames)
+
+    def open_dm(self, user_id: str) -> str:
+        response = self._driver.channels.create_direct_message_channel([user_id])
+        return response.get("id")
+
+    def post_dm(self, user_id: str, message: str) -> Dict[str, Any]:
+        channel_id = self.open_dm(user_id)
+        return self.post_message(channel_id, message)
+
+    def get_thread_messages(self, root_post_id: str) -> List[Dict[str, Any]]:
+        try:
+            thread = self._driver.posts.get_thread(root_post_id)
+        except Exception:
+            logger.exception("Failed to fetch thread %s", root_post_id)
+            return []
+
+        posts_map = thread.get("posts") or {}
+        order = thread.get("order") or []
+
+        if order:
+            messages = [posts_map[post_id] for post_id in order if post_id in posts_map]
+        else:
+            messages = sorted(posts_map.values(), key=lambda post: post.get("create_at", 0))
+
+        return messages
+
+
+def create_mm_client(bot_token: str) -> MattermostClient:
+    client = MattermostClient(bot_token=bot_token)
+    client.connect()
+    return client
+
+

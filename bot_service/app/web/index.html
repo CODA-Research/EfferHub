@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Bot Dashboard</title>
+    <link rel="stylesheet" href="{{ static_path }}/styles.css" />
+    <script defer src="{{ static_path }}/manage.js"></script>
+    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1>Mattermost Multi-Bot Dashboard</h1>
+    </header>
+    <main x-data="BotDashboard('{{ csrf_token }}')">
+      <section class="card">
+        <h2>Registered Bots</h2>
+        <template x-if="loading">
+          <p>Loading…</p>
+        </template>
+        <template x-if="error">
+          <p class="error" x-text="error"></p>
+        </template>
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Channel</th>
+              <th>Reply %</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="bot in bots" :key="bot.id">
+              <tr>
+                <td>
+                  <a :href="buildUrl(`/bots/${bot.id}/view`)" x-text="bot.name"></a>
+                </td>
+                <td x-text="bot.default_channel_id"></td>
+                <td x-text="bot.reply_probability"></td>
+                <td>
+                  <button class="secondary" @click.prevent="deleteBot(bot.id)">Delete</button>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="card">
+        <h2>Create Bot</h2>
+        <form @submit.prevent="createBot()">
+          <label>
+            Name
+            <input x-model="newBot.name" required />
+          </label>
+          <label>
+            Description
+            <textarea x-model="newBot.description"></textarea>
+          </label>
+          <label>
+            Default Channel ID
+            <input x-model="newBot.default_channel_id" required />
+          </label>
+          <label>
+            Bot Token
+            <input x-model="newBot.mm_token" required />
+          </label>
+          <label>
+            Reply Probability
+            <input type="number" min="0" max="100" x-model.number="newBot.reply_probability" />
+          </label>
+          <label>
+            Min Gap Seconds
+            <input type="number" min="0" x-model.number="newBot.min_gap_seconds" />
+          </label>
+          <label>
+            Engage On Mention
+            <select x-model="newBot.engage_on_mention">
+              <option :value="true">True</option>
+              <option :value="false">False</option>
+            </select>
+          </label>
+          <button type="submit">Create</button>
+        </form>
+      </section>
+    </main>
+    <script>
+      window.__BOT_DASHBOARD_BASE_PATH__ = {{ base_path | tojson }};
+      window.CSRF_TOKEN = "{{ csrf_token }}";
+    </script>
+  </body>
+</html>
+
+

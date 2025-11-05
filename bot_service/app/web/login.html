@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Bot Service Login</title>
+    <link rel="stylesheet" href="{{ static_path }}/styles.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Mattermost Bot Service</h1>
+    </header>
+    <main>
+      <div class="card">
+        <h2>Administrator Login</h2>
+        <form id="login-form">
+          <label>
+            Password
+            <input type="password" id="password" required />
+          </label>
+          <button type="submit">Sign in</button>
+          <p class="error" id="login-error"></p>
+        </form>
+      </div>
+    </main>
+
+    <script>
+      window.__BOT_DASHBOARD_BASE_PATH__ = "{{ base_path | default('', true) }}";
+
+      const form = document.getElementById("login-form");
+      const errorBox = document.getElementById("login-error");
+      const rawBasePath = window.__BOT_DASHBOARD_BASE_PATH__ || "";
+      const normalizedBasePath = rawBasePath ? `${rawBasePath.replace(/\/?$/, "/")}` : "/";
+      const baseUrl = new URL(normalizedBasePath, window.location.origin);
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        errorBox.textContent = "";
+        const password = document.getElementById("password").value;
+        try {
+          const loginUrl = new URL("auth/login", baseUrl);
+          const response = await fetch(loginUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify({ password }),
+          });
+          if (!response.ok) {
+            const payload = await response.json();
+            throw new Error(payload.detail || "Invalid credentials");
+          }
+          window.location.href = baseUrl.toString();
+        } catch (error) {
+          errorBox.textContent = error.message;
+        }
+      });
+    </script>
+  </body>
+</html>
+
+

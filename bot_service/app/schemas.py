@@ -1,0 +1,95 @@
+"""Pydantic schemas for API serialization."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import List, Optional
+
+from pydantic import BaseModel, Field
+
+
+class BotBase(BaseModel):
+    name: str
+    description: Optional[str] = None
+    default_channel_id: str
+    engage_on_mention: bool = True
+    reply_probability: int = Field(default=100, ge=0, le=100)
+    min_gap_seconds: int = Field(default=30, ge=0)
+    mode: str = Field(default="multi")
+
+
+class BotCreate(BotBase):
+    mm_token: str = Field(..., min_length=10)
+
+
+class BotUpdate(BaseModel):
+    name: Optional[str] = None
+    description: Optional[str] = None
+    default_channel_id: Optional[str] = None
+    engage_on_mention: Optional[bool] = None
+    reply_probability: Optional[int] = Field(default=None, ge=0, le=100)
+    min_gap_seconds: Optional[int] = Field(default=None, ge=0)
+    mode: Optional[str] = None
+    mm_token: Optional[str] = Field(default=None, min_length=10)
+
+
+class BotRead(BotBase):
+    id: int
+    created_at: datetime
+    updated_at: datetime
+
+    class Config:
+        orm_mode = True
+
+
+class AgentBase(BaseModel):
+    name: str
+    role: str
+    prompt_text: str
+    tools_enabled: List[str] = Field(default_factory=list)
+    temperature: float = Field(default=0.5, ge=0.0, le=2.0)
+    max_tokens: int = Field(default=512, ge=16, le=4096)
+    order_index: int = 0
+
+
+class AgentCreate(AgentBase):
+    pass
+
+
+class AgentUpdate(BaseModel):
+    name: Optional[str] = None
+    role: Optional[str] = None
+    prompt_text: Optional[str] = None
+    tools_enabled: Optional[List[str]] = None
+    temperature: Optional[float] = Field(default=None, ge=0.0, le=2.0)
+    max_tokens: Optional[int] = Field(default=None, ge=16, le=4096)
+    order_index: Optional[int] = None
+
+
+class AgentRead(AgentBase):
+    id: int
+    bot_id: int
+    created_at: datetime
+    updated_at: datetime
+
+    class Config:
+        orm_mode = True
+
+
+class RagFileRead(BaseModel):
+    id: int
+    bot_id: int
+    filename: str
+    size_bytes: int
+    created_at: datetime
+
+    class Config:
+        orm_mode = True
+
+
+class SimulateMessageRequest(BaseModel):
+    bot_id: int
+    channel_id: str
+    text: str
+
+

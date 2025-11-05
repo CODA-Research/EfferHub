@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Bot Detail</title>
+    <link rel="stylesheet" href="{{ static_path }}/styles.css" />
+    <script defer src="{{ static_path }}/manage.js"></script>
+    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1>Bot Detail</h1>
+      <a href="{{ home_path }}">Back to dashboard</a>
+    </header>
+    <main x-data="BotDetail({{ bot_id }}, '{{ csrf_token }}')">
+      <section class="card">
+        <template x-if="loading">
+          <p>Loading…</p>
+        </template>
+        <template x-if="error">
+          <p class="error" x-text="error"></p>
+        </template>
+        <template x-if="bot">
+          <div>
+            <h2 x-text="bot.name"></h2>
+            <form @submit.prevent="save()">
+              <label>
+                Description
+                <textarea x-model="bot.description"></textarea>
+              </label>
+              <label>
+                Default Channel
+                <input x-model="bot.default_channel_id" />
+              </label>
+              <label>
+                Reply Probability
+                <input type="number" min="0" max="100" x-model.number="bot.reply_probability" />
+              </label>
+              <label>
+                Min Gap Seconds
+                <input type="number" min="0" x-model.number="bot.min_gap_seconds" />
+              </label>
+              <label>
+                Engage on Mention
+                <select x-model="bot.engage_on_mention">
+                  <option :value="true">True</option>
+                  <option :value="false">False</option>
+                </select>
+              </label>
+              <button type="submit">Save</button>
+              <p x-show="success" x-text="success"></p>
+            </form>
+          </div>
+        </template>
+      </section>
+
+      <section class="card">
+        <h3>Quick Links</h3>
+        <template x-if="bot">
+          <ul>
+            <li><a :href="buildUrl(`/bots/${bot.id}/agents/view`)" x-text="'Manage Agents'"></a></li>
+            <li><a :href="buildUrl(`/bots/${bot.id}/rag/view`)" x-text="'Manage RAG Files'"></a></li>
+          </ul>
+        </template>
+      </section>
+
+      <section class="card">
+        <h3>Simulate Message</h3>
+        <form @submit.prevent="simulate(simChannel, simText)">
+          <label>
+            Channel ID
+            <input x-model="simChannel" required />
+          </label>
+          <label>
+            Message Text
+            <textarea x-model="simText" required></textarea>
+          </label>
+          <button type="submit">Queue Simulation</button>
+        </form>
+      </section>
+    </main>
+    <script>
+      window.__BOT_DASHBOARD_BASE_PATH__ = {{ base_path | tojson }};
+      window.CSRF_TOKEN = "{{ csrf_token }}";
+    </script>
+  </body>
+</html>
+
+

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>RAG Manager</title>
+    <link rel="stylesheet" href="{{ static_path }}/styles.css" />
+    <script defer src="{{ static_path }}/manage.js"></script>
+    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1>RAG Context</h1>
+      <a href="{{ home_path }}">Dashboard</a>
+    </header>
+    <main x-data="RagManager({{ bot_id }}, '{{ csrf_token }}')">
+      <section class="card">
+        <h2>Upload Context</h2>
+        <input type="file" accept=".txt" @change="upload($event)" />
+        <template x-if="error">
+          <p class="error" x-text="error"></p>
+        </template>
+      </section>
+
+      <section class="card">
+        <h2>Files</h2>
+        <template x-if="loading">
+          <p>Loading…</p>
+        </template>
+        <table>
+          <thead>
+            <tr>
+              <th>Filename</th>
+              <th>Size</th>
+              <th>Uploaded</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="file in files" :key="file.id">
+              <tr>
+                <td x-text="file.filename"></td>
+                <td x-text="file.size_bytes"></td>
+                <td x-text="new Date(file.created_at).toLocaleString()"></td>
+                <td>
+                  <button class="secondary" @click.prevent="deleteFile(file.id)">Delete</button>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </section>
+    </main>
+    <script>
+      window.__BOT_DASHBOARD_BASE_PATH__ = {{ base_path | tojson }};
+      window.CSRF_TOKEN = "{{ csrf_token }}";
+    </script>
+  </body>
+</html>
+
+
