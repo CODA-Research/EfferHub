@@ -1,84 +1,164 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-bs-theme="dark">
   <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Bot Detail</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" />
     <link rel="stylesheet" href="{{ static_path }}/styles.css" />
     <script defer src="{{ static_path }}/manage.js"></script>
     <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
   </head>
   <body>
-    <header>
-      <h1>Bot Detail</h1>
-      <a href="{{ home_path }}">Back to dashboard</a>
-    </header>
-    <main x-data="BotDetail({{ bot_id }}, '{{ csrf_token }}')">
-      <section class="card">
-        <template x-if="loading">
-          <p>Loading…</p>
-        </template>
-        <template x-if="error">
-          <p class="error" x-text="error"></p>
-        </template>
-        <template x-if="bot">
-          <div>
-            <h2 x-text="bot.name"></h2>
-            <form @submit.prevent="save()">
-              <label>
-                Description
-                <textarea x-model="bot.description"></textarea>
-              </label>
-              <label>
-                Default Channel
-                <input x-model="bot.default_channel_id" />
-              </label>
-              <label>
-                Reply Probability
-                <input type="number" min="0" max="100" x-model.number="bot.reply_probability" />
-              </label>
-              <label>
-                Min Gap Seconds
-                <input type="number" min="0" x-model.number="bot.min_gap_seconds" />
-              </label>
-              <label>
-                Engage on Mention
-                <select x-model="bot.engage_on_mention">
-                  <option :value="true">True</option>
-                  <option :value="false">False</option>
-                </select>
-              </label>
-              <button type="submit">Save</button>
-              <p x-show="success" x-text="success"></p>
-            </form>
+    <nav class="navbar navbar-dark bg-primary">
+      <div class="container-fluid">
+        <span class="navbar-brand mb-0 h1">Bot Detail</span>
+        <a href="{{ home_path }}" class="btn btn-outline-light">Back to Dashboard</a>
+      </div>
+    </nav>
+    <main class="container-fluid py-4" x-data="BotDetail({{ bot_id }}, '{{ csrf_token }}')" x-init="init()">
+      <div class="row">
+        <div class="col-12 col-lg-6">
+          <div class="card bg-dark border-primary mb-4">
+            <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+              <h2 class="mb-0" x-text="bot ? bot.name : 'Loading...'"></h2>
+              <template x-if="listenerStatus">
+                <div>
+                  <span x-show="listenerStatus.active" class="badge bg-success">Listening</span>
+                  <span x-show="!listenerStatus.active && listenerStatus.status === 'not_found'" class="badge bg-warning">Not Started</span>
+                  <span x-show="!listenerStatus.active && listenerStatus.status === 'queued'" class="badge bg-info">Queued</span>
+                  <span x-show="!listenerStatus.active && listenerStatus.status === 'failed'" class="badge bg-danger">Failed</span>
+                  <span x-show="!listenerStatus.active && listenerStatus.status === 'finished'" class="badge bg-secondary">Stopped</span>
+                </div>
+              </template>
+            </div>
+            <div class="card-body">
+              <template x-if="loading">
+                <div class="text-center py-4">
+                  <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Loading…</span>
+                  </div>
+                </div>
+              </template>
+              <template x-if="error">
+                <div class="alert alert-danger" x-text="error"></div>
+              </template>
+              <template x-if="success">
+                <div class="alert alert-success" x-text="success"></div>
+              </template>
+              <template x-if="listenerStatus && listenerStatus.error">
+                <div class="alert alert-warning">
+                  <strong>Status:</strong>
+                  <div class="mt-2" x-text="listenerStatus.error"></div>
+                </div>
+              </template>
+              <template x-if="listenerStatus && listenerStatus.has_agents === false">
+                <div class="alert alert-danger">
+                  <strong>⚠️ Warning:</strong> This bot has no agents configured. Add agents to enable listening.
+                </div>
+              </template>
+              <template x-if="bot">
+                <form @submit.prevent="save()">
+                  <div class="mb-3">
+                    <label class="form-label">Description</label>
+                    <textarea class="form-control bg-dark text-light border-secondary" x-model="bot.description" rows="3"></textarea>
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label">Default Channel ID</label>
+                    <input class="form-control bg-dark text-light border-secondary" x-model="bot.default_channel_id" />
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label">Bot Token</label>
+                    <input type="password" class="form-control bg-dark text-light border-secondary" x-model="tokenInput" placeholder="New bot token" autocomplete="off" />
+                    <small class="form-text text-muted">Leave blank to keep the existing token.</small>
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label">Reply Probability</label>
+                    <input type="number" min="0" max="100" class="form-control bg-dark text-light border-secondary" x-model.number="bot.reply_probability" />
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label">Min Gap Seconds</label>
+                    <input type="number" min="0" class="form-control bg-dark text-light border-secondary" x-model.number="bot.min_gap_seconds" />
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label">Engage on Mention</label>
+                    <div class="btn-group" role="group" aria-label="Engage on mention">
+                      <input type="radio" class="btn-check" name="engage_on_mention" id="engage_on_mention_true" :value="true" x-model="bot.engage_on_mention" />
+                      <label class="btn btn-outline-primary" for="engage_on_mention_true">Yes</label>
+                      <input type="radio" class="btn-check" name="engage_on_mention" id="engage_on_mention_false" :value="false" x-model="bot.engage_on_mention" />
+                      <label class="btn btn-outline-primary" for="engage_on_mention_false">No</label>
+                    </div>
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label">Cancel on New Message</label>
+                    <div class="btn-group" role="group" aria-label="Cancel on new message">
+                      <input type="radio" class="btn-check" name="cancel_on_new_message" id="cancel_on_new_message_true" :value="true" x-model="bot.cancel_on_new_message" />
+                      <label class="btn btn-outline-primary" for="cancel_on_new_message_true">Yes</label>
+                      <input type="radio" class="btn-check" name="cancel_on_new_message" id="cancel_on_new_message_false" :value="false" x-model="bot.cancel_on_new_message" />
+                      <label class="btn btn-outline-primary" for="cancel_on_new_message_false">No</label>
+                    </div>
+                    <small class="form-text text-muted">If enabled, the bot will cancel its response if new messages arrive in the thread before posting</small>
+                  </div>
+                  <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">Save</button>
+                    <template x-if="!listenerStatus || !listenerStatus.active">
+                      <button type="button" class="btn btn-success" @click.prevent="forceListen()" :disabled="forcingListen">
+                        <span x-show="!forcingListen">Force Start Listener</span>
+                        <span x-show="forcingListen" class="spinner-border spinner-border-sm"></span>
+                      </button>
+                    </template>
+                  </div>
+                </form>
+              </template>
+            </div>
           </div>
-        </template>
-      </section>
+        </div>
 
-      <section class="card">
-        <h3>Quick Links</h3>
-        <template x-if="bot">
-          <ul>
-            <li><a :href="buildUrl(`/bots/${bot.id}/agents/view`)" x-text="'Manage Agents'"></a></li>
-            <li><a :href="buildUrl(`/bots/${bot.id}/rag/view`)" x-text="'Manage RAG Files'"></a></li>
-          </ul>
-        </template>
-      </section>
+        <div class="col-12 col-lg-6">
+          <div class="card bg-dark border-primary mb-4">
+            <div class="card-header bg-primary text-white">
+              <h3 class="mb-0">Quick Links</h3>
+            </div>
+            <div class="card-body">
+              <template x-if="bot">
+                <div class="list-group">
+                  <a :href="buildUrl(`/bots/${bot.id}/agents/view`)" class="list-group-item list-group-item-action bg-dark text-info border-secondary">Manage Agents</a>
+                  <a :href="buildUrl(`/bots/${bot.id}/rag/view`)" class="list-group-item list-group-item-action bg-dark text-info border-secondary">Manage RAG Files</a>
+                  <a :href="buildUrl(`/bots/${bot.id}/logs`)" class="list-group-item list-group-item-action bg-dark text-info border-secondary">View Agent Logs</a>
+                </div>
+              </template>
+            </div>
+          </div>
 
-      <section class="card">
-        <h3>Simulate Message</h3>
-        <form @submit.prevent="simulate(simChannel, simText)">
-          <label>
-            Channel ID
-            <input x-model="simChannel" required />
-          </label>
-          <label>
-            Message Text
-            <textarea x-model="simText" required></textarea>
-          </label>
-          <button type="submit">Queue Simulation</button>
-        </form>
-      </section>
+          <div class="card bg-dark border-primary">
+            <div class="card-header bg-primary text-white">
+              <h3 class="mb-0">Simulate Message</h3>
+            </div>
+            <div class="card-body">
+              <form @submit.prevent="simulate()">
+                <div class="mb-3">
+                  <label class="form-label">Channel</label>
+                  <select class="form-select bg-dark text-light border-secondary" x-model="simChannel" required>
+                    <option value="">Select a channel...</option>
+                    <template x-for="channel in channels" :key="channel.id">
+                      <option :value="channel.id" x-text="channel.name + (channel.type === 'D' ? ' (DM)' : '')"></option>
+                    </template>
+                  </select>
+                  <small class="form-text text-muted" x-show="loadingChannels">Loading channels...</small>
+                  <small class="form-text text-muted" x-show="!loadingChannels && channels.length === 0">No channels available</small>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label">Message Text</label>
+                  <textarea class="form-control bg-dark text-light border-secondary" x-model="simText" rows="4" required></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary">Queue Simulation</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
     </main>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <script>
       window.__BOT_DASHBOARD_BASE_PATH__ = {{ base_path | tojson }};
       window.CSRF_TOKEN = "{{ csrf_token }}";

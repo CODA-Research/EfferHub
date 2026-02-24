@@ -1,90 +1,146 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-bs-theme="dark">
   <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Agents</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" />
     <link rel="stylesheet" href="{{ static_path }}/styles.css" />
     <script defer src="{{ static_path }}/manage.js"></script>
     <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
   </head>
   <body>
-    <header>
-      <h1>Agents</h1>
-      <a href="{{ home_path }}">Dashboard</a>
-    </header>
-    <main x-data="AgentManager({{ bot_id }}, '{{ csrf_token }}')">
-      <section class="card">
-        <h2>Agent List</h2>
-        <template x-if="loading">
-          <p>Loading…</p>
-        </template>
-        <template x-if="error">
-          <p class="error" x-text="error"></p>
-        </template>
-        <table>
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Role</th>
-              <th>Tools</th>
-              <th>Order</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            <template x-for="agent in agents" :key="agent.id">
-              <tr>
-                <td x-text="agent.name"></td>
-                <td x-text="agent.role"></td>
-                <td x-text="agent.tools_enabled.join(', ')"></td>
-                <td x-text="agent.order_index"></td>
-                <td>
-                  <button class="secondary" @click.prevent="deleteAgent(agent.id)">Delete</button>
-                </td>
-              </tr>
-            </template>
-          </tbody>
-        </table>
-      </section>
+    <nav class="navbar navbar-dark bg-primary">
+      <div class="container-fluid">
+        <span class="navbar-brand mb-0 h1">Agents</span>
+        <a href="{{ home_path }}" class="btn btn-outline-light">Dashboard</a>
+      </div>
+    </nav>
+    <main class="container-fluid py-4" x-data="AgentManager({{ bot_id }}, '{{ csrf_token }}')" x-init="init()">
+      <div class="row">
+        <div class="col-12">
+          <div class="card bg-dark border-primary mb-4">
+            <div class="card-header bg-primary text-white">
+              <h2 class="mb-0">Agent List</h2>
+            </div>
+            <div class="card-body">
+              <template x-if="loading">
+                <div class="text-center py-4">
+                  <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Loading…</span>
+                  </div>
+                </div>
+              </template>
+              <template x-if="error">
+                <div class="alert alert-danger" x-text="error"></div>
+              </template>
+              <div class="table-responsive">
+                <table class="table table-dark table-hover">
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Role</th>
+                      <th>Model</th>
+                      <th>Tools</th>
+                      <th>Order</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <template x-for="agent in agents" :key="agent.id">
+                      <tr>
+                        <td x-text="agent.name"></td>
+                        <td><span class="badge bg-primary" x-text="agent.role"></span></td>
+                        <td><span class="badge bg-secondary" x-text="agent.model || 'default'"></span></td>
+                        <td><span class="badge bg-secondary" x-text="agent.tools_enabled && agent.tools_enabled.length > 0 ? agent.tools_enabled.join(', ') : 'none'"></span></td>
+                        <td><span class="badge bg-info text-dark" x-text="agent.order_index"></span></td>
+                        <td>
+                          <button class="btn btn-sm btn-outline-primary me-1" @click.prevent="editAgent(agent)">Edit</button>
+                          <button class="btn btn-sm btn-outline-danger" @click.prevent="deleteAgent(agent.id)">Delete</button>
+                        </td>
+                      </tr>
+                    </template>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
 
-      <section class="card">
-        <h2>Create Agent</h2>
-        <form @submit.prevent="createAgent()">
-          <label>
-            Name
-            <input x-model="newAgent.name" required />
-          </label>
-          <label>
-            Role
-            <input x-model="newAgent.role" required />
-          </label>
-          <label>
-            Prompt
-            <textarea x-model="newAgent.prompt_text" required></textarea>
-          </label>
-          <label>
-            Tools (comma separated)
-            <input x-model="newAgent.tools_enabled" placeholder="rag" />
-          </label>
-          <label>
-            Temperature
-            <input type="number" step="0.1" x-model.number="newAgent.temperature" />
-          </label>
-          <label>
-            Max Tokens
-            <input type="number" x-model.number="newAgent.max_tokens" />
-          </label>
-          <label>
-            Order Index
-            <input type="number" x-model.number="newAgent.order_index" />
-          </label>
-          <button type="submit">Create</button>
-        </form>
-      </section>
+        <div class="col-12 col-lg-6">
+          <div class="card bg-dark border-primary">
+            <div class="card-header bg-primary text-white">
+              <h2 class="mb-0" x-text="editingAgent ? 'Edit Agent' : 'Create Agent'"></h2>
+            </div>
+            <div class="card-body">
+              <template x-if="success">
+                <div class="alert alert-success" x-text="success"></div>
+              </template>
+              <template x-if="error">
+                <div class="alert alert-danger" x-text="error"></div>
+              </template>
+              <form @submit.prevent="editingAgent ? updateAgent() : createAgent()">
+                <div class="mb-3">
+                  <label class="form-label">Name</label>
+                  <input class="form-control bg-dark text-light border-secondary" x-model="newAgent.name" required />
+                </div>
+                <div class="mb-3">
+                  <label class="form-label">Role</label>
+                  <div class="btn-group flex-wrap" role="group" aria-label="Role selection">
+                    <template x-for="roleOption in roleOptions" :key="roleOption">
+                      <input type="radio" class="btn-check" :name="'role-' + bot_id" :id="'role-' + roleOption" :value="roleOption" x-model="newAgent.role" required />
+                      <label class="btn btn-outline-primary" :for="'role-' + roleOption" x-text="roleOption"></label>
+                    </template>
+                  </div>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label">Prompt</label>
+                  <textarea class="form-control bg-dark text-light border-secondary" x-model="newAgent.prompt_text" rows="5" required></textarea>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label">LLM Model</label>
+                  <select class="form-select bg-dark text-light border-secondary" x-model="newAgent.model">
+                    <option value="">Use default (from settings)</option>
+                    <template x-for="model in availableModels" :key="model">
+                      <option :value="model" x-text="model"></option>
+                    </template>
+                  </select>
+                  <small class="form-text text-muted">Select a model for this agent, or leave empty to use the default</small>
+                  <template x-if="availableModels.length === 0">
+                    <small class="form-text text-warning">No models available. Check Ollama connection.</small>
+                  </template>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label">Temperature</label>
+                  <input type="number" step="0.1" min="0" max="2" value="0.8" class="form-control bg-dark text-light border-secondary" x-model.number="newAgent.temperature" />
+                  <small class="form-text text-muted">Default: 0.8</small>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label">Max Tokens</label>
+                  <input type="number" min="16" max="4096" value="2048" class="form-control bg-dark text-light border-secondary" x-model.number="newAgent.max_tokens" />
+                  <small class="form-text text-muted">Default: 2048</small>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label">Order Index</label>
+                  <input type="number" class="form-control bg-dark text-light border-secondary" x-model.number="newAgent.order_index" required />
+                  <small class="form-text text-muted" x-show="!editingAgent">Leave empty to auto-assign next available order</small>
+                  <small class="form-text text-muted" x-show="editingAgent">Must be unique. Agents process in order from lowest to highest.</small>
+                </div>
+                <div class="d-flex gap-2">
+                  <button type="submit" class="btn btn-primary" x-text="editingAgent ? 'Update Agent' : 'Create Agent'"></button>
+                  <button type="button" class="btn btn-secondary" @click.prevent="cancelEdit()" x-show="editingAgent">Cancel</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
     </main>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <script>
       window.__BOT_DASHBOARD_BASE_PATH__ = {{ base_path | tojson }};
       window.CSRF_TOKEN = "{{ csrf_token }}";
+      window.__OLLAMA_MODELS__ = {{ available_models | tojson }};
     </script>
   </body>
 </html>

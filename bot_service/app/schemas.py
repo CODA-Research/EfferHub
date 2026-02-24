@@ -15,6 +15,8 @@ class BotBase(BaseModel):
     engage_on_mention: bool = True
     reply_probability: int = Field(default=100, ge=0, le=100)
     min_gap_seconds: int = Field(default=30, ge=0)
+    cancel_on_new_message: bool = Field(default=False)
+    paused: bool = Field(default=False)
     mode: str = Field(default="multi")
 
 
@@ -29,6 +31,8 @@ class BotUpdate(BaseModel):
     engage_on_mention: Optional[bool] = None
     reply_probability: Optional[int] = Field(default=None, ge=0, le=100)
     min_gap_seconds: Optional[int] = Field(default=None, ge=0)
+    cancel_on_new_message: Optional[bool] = None
+    paused: Optional[bool] = None
     mode: Optional[str] = None
     mm_token: Optional[str] = Field(default=None, min_length=10)
 
@@ -47,9 +51,10 @@ class AgentBase(BaseModel):
     role: str
     prompt_text: str
     tools_enabled: List[str] = Field(default_factory=list)
-    temperature: float = Field(default=0.5, ge=0.0, le=2.0)
-    max_tokens: int = Field(default=512, ge=16, le=4096)
-    order_index: int = 0
+    temperature: float = Field(default=0.8, ge=0.0, le=2.0)
+    max_tokens: int = Field(default=2048, ge=16, le=4096)
+    model: Optional[str] = None
+    order_index: Optional[int] = None
 
 
 class AgentCreate(AgentBase):
@@ -63,6 +68,7 @@ class AgentUpdate(BaseModel):
     tools_enabled: Optional[List[str]] = None
     temperature: Optional[float] = Field(default=None, ge=0.0, le=2.0)
     max_tokens: Optional[int] = Field(default=None, ge=16, le=4096)
+    model: Optional[str] = None
     order_index: Optional[int] = None
 
 
@@ -93,3 +99,17 @@ class SimulateMessageRequest(BaseModel):
     text: str
 
 
+class AgentOutputLogRead(BaseModel):
+    id: int
+    bot_id: int
+    agent_id: int
+    agent_name: str
+    agent_role: str
+    output_text: str
+    channel_id: str
+    thread_root_id: Optional[str] = None
+    trigger_post_id: Optional[str] = None
+    created_at: datetime
+
+    class Config:
+        orm_mode = True

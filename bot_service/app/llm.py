@@ -33,7 +33,18 @@ def _compose_prompt(
     user_message: str,
     rag_context: str,
     conversation_history: str,
+    agent_outputs: Optional[str] = None,
 ) -> str:
+    """
+    Compose prompt for an agent.
+    
+    Args:
+        agent: The agent configuration
+        user_message: The original user message
+        rag_context: RAG context if available
+        conversation_history: Mattermost thread conversation history
+        agent_outputs: Accumulated outputs from previous agents in the chain
+    """
     sections: list[str] = []
 
     system_prompt = (agent.prompt_text or "").strip()
@@ -41,13 +52,18 @@ def _compose_prompt(
         sections.append(system_prompt)
 
     if conversation_history:
-        sections.append("Conversation so far:\n" + conversation_history)
+        sections.append("Conversation history:\n" + conversation_history)
+
+    sections.append("User message:\n" + user_message.strip())
+
+    if agent_outputs:
+        # Include previous agent outputs as additional context, without explicit agent labels
+        sections.append("Additional context:\n" + agent_outputs)
 
     if rag_context:
         sections.append("Relevant context:\n" + rag_context)
 
-    sections.append("User:\n" + user_message.strip())
-    sections.append("Assistant:")
+    sections.append("Your response:")
 
     return "\n\n".join(section for section in sections if section).strip()
 
@@ -57,17 +73,20 @@ def generate_llm_reply(
     user_message: str,
     rag_chunks: Optional[Iterable[Dict[str, str]]] = None,
     conversation_history: Optional[str] = None,
+    agent_outputs: Optional[str] = None,
 ) -> Optional[str]:
     settings = get_settings()
+    # Use agent's model if specified, otherwise fall back to settings default
+    model = agent.model or settings.ollama_model
     logger.info(
-        "Generating reply for agent %s using model %s", agent.id, settings.ollama_model
+        "Generating reply for agent %s (%s) using model %s", agent.id, agent.name, model
     )
     rag_chunks = list(rag_chunks or [])
     rag_context = _format_rag_context(rag_chunks)
-    prompt = _compose_prompt(agent, user_message, rag_context, conversation_history or "")
+    prompt = _compose_prompt(agent, user_message, rag_context, conversation_history or "", agent_outputs)
 
     payload = {
-        "model": settings.ollama_model,
+        "model": model,
         "prompt": prompt,
         "stream": False,
         "options": {

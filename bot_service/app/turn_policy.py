@@ -3,17 +3,23 @@
 from __future__ import annotations
 
 import random
+import threading
 import time
-from typing import Iterable, List
+from typing import Dict, Iterable, List
 
-import redis
+
+# In-memory thread-safe storage
+_storage_lock = threading.Lock()
+_timestamp_storage: Dict[str, int] = {}
+_round_robin_storage: Dict[str, int] = {}
 
 
 class TurnPolicy:
     """Encapsulates logic for deciding if a bot should reply to a message."""
 
-    def __init__(self, redis_conn: redis.Redis) -> None:
-        self.redis = redis_conn
+    def __init__(self, redis_conn=None) -> None:
+        # Keep parameter for backwards compatibility but don't use it
+        pass
 
     @staticmethod
     def mention_ok(engage_on_mention: bool, mentioned: bool) -> bool:
@@ -34,26 +40,25 @@ class TurnPolicy:
             return True
 
         key = f"bot:{bot_id}:channel:{channel_id}:last_ts"
-        last_ts = self.redis.get(key)
         now = int(time.time())
+        with _storage_lock:
+            last_ts = _timestamp_storage.get(key)
         if last_ts is None:
             return True
-        try:
-            last_val = int(last_ts)
-        except (TypeError, ValueError):  # pragma: no cover - defensive
-            return True
-        return now - last_val >= min_gap_seconds
+        return now - last_ts >= min_gap_seconds
 
     def record_reply(self, bot_id: int, channel_id: str) -> None:
         key = f"bot:{bot_id}:channel:{channel_id}:last_ts"
-        self.redis.set(key, int(time.time()))
+        with _storage_lock:
+            _timestamp_storage[key] = int(time.time())
 
 
 class RoundRobinSelector:
-    """Round-robin agent selector persisted in Redis for multi-worker safety."""
+    """Round-robin agent selector using in-memory storage."""
 
-    def __init__(self, redis_conn: redis.Redis) -> None:
-        self.redis = redis_conn
+    def __init__(self, redis_conn=None) -> None:
+        # Keep parameter for backwards compatibility but don't use it
+        pass
 
     def next_agent_id(self, bot_id: int, agent_ids: Iterable[int]) -> int:
         ordered: List[int] = list(agent_ids)
@@ -62,12 +67,16 @@ class RoundRobinSelector:
         ordered.sort()
 
         key = f"bot:{bot_id}:rr_index"
-        next_index = self.redis.incr(key) - 1
-        idx = next_index % len(ordered)
+        with _storage_lock:
+            current = _round_robin_storage.get(key, -1)
+            current += 1
+            _round_robin_storage[key] = current
+        idx = current % len(ordered)
         return ordered[idx]
 
     def reset(self, bot_id: int) -> None:
         key = f"bot:{bot_id}:rr_index"
-        self.redis.delete(key)
+        with _storage_lock:
+            _round_robin_storage.pop(key, None)
 
 

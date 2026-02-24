@@ -70,6 +70,66 @@ class MattermostClient:
 
         return messages
 
+    def get_channels(self) -> List[Dict[str, Any]]:
+        """Get all channels the bot has access to."""
+        try:
+            user_id = self._driver.client.userid
+            if not user_id:
+                logger.error("Bot user ID not available")
+                return []
+            
+            channel_map = {}
+            teams = []
+            
+            # Get teams the bot is a member of
+            try:
+                teams = self._driver.teams.get_user_teams(user_id=user_id)
+                logger.debug("Found %d teams for bot", len(teams))
+            except Exception as e:
+                logger.warning("Failed to get teams for user: %s", e)
+            
+            # Get channels for each team
+            for team in teams:
+                team_id = team.get("id")
+                if not team_id:
+                    continue
+                
+                # Get channels for this team (includes channels user is a member of)
+                try:
+                    team_channels = self._driver.channels.get_channels_for_user(
+                        user_id=user_id,
+                        team_id=team_id
+                    )
+                    for channel in team_channels:
+                        channel_id = channel.get("id")
+                        if channel_id:
+                            channel_map[channel_id] = channel
+                    logger.debug("Found %d channels in team %s", len(team_channels), team_id)
+                except Exception as e:
+                    logger.warning("Failed to get channels for team %s: %s", team_id, e)
+                
+                # Also get public channels for this team
+                try:
+                    public_channels = self._driver.channels.get_public_channels(team_id=team_id)
+                    for channel in public_channels:
+                        channel_id = channel.get("id")
+                        if channel_id and channel_id not in channel_map:
+                            channel_map[channel_id] = channel
+                except Exception:
+                    logger.debug("Could not fetch public channels for team %s", team_id)
+            
+            # Filter out deleted channels and sort by display name
+            result = [
+                ch for ch in channel_map.values()
+                if not ch.get("delete_at") or ch.get("delete_at") == 0
+            ]
+            result = sorted(result, key=lambda c: (c.get("display_name") or c.get("name", "")).lower())
+            logger.info("Fetched %d channels for bot", len(result))
+            return result
+        except Exception:
+            logger.exception("Failed to fetch channels")
+            return []
+
 
 def create_mm_client(bot_token: str) -> MattermostClient:
     client = MattermostClient(bot_token=bot_token)

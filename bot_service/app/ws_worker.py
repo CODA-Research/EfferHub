@@ -9,7 +9,6 @@ import ssl
 from functools import lru_cache, partial
 from typing import Any, Dict, List, Optional, Set
 
-import redis
 from mattermostdriver import Driver
 from mattermostdriver.websocket import Websocket as DriverWebsocket, log as websocket_log
 from sqlmodel import Session, select
@@ -20,7 +19,7 @@ from .crypto import decrypt_token
 from .db import engine, init_db
 from .llm import generate_llm_reply
 from .metrics import MESSAGES_PROCESSED
-from .models import Agent, Bot
+from .models import Agent, AgentOutputLog, Bot
 from .posts import fetch_thread_messages, post_message
 from .rag import store as rag_store
 from .turn_policy import RoundRobinSelector, TurnPolicy
@@ -56,11 +55,14 @@ class ClientWebsocket(DriverWebsocket):
         while True:
             try:
                 kw_args = self.options.get("websocket_kw_args") or {}
-                websocket = await websockets.connect(
-                    url,
-                    ssl=ssl_context,
-                    **kw_args,
-                )
+                # Filter out None values from kw_args that might cause issues
+                filtered_kw_args = {k: v for k, v in kw_args.items() if v is not None}
+                
+                # Use websockets.connect() - in v15.0.1, this is a class that works as async context manager
+                # or can be awaited directly. The original code used websockets.connect() which should work
+                # when called from within a running event loop (via loop.run_until_complete)
+                websocket = await websockets.connect(url, ssl=ssl_context, **filtered_kw_args)
+                
                 await self._authenticate_websocket(websocket, event_handler)
                 while self._alive:
                     try:
@@ -73,10 +75,6 @@ class ClientWebsocket(DriverWebsocket):
                 websocket_log.warning("Failed to establish websocket connection: %s", exc)
                 await asyncio.sleep(self.options.get("keepalive_delay", 5))
 
-@lru_cache(maxsize=1)
-def get_redis() -> redis.Redis:
-    settings = get_settings()
-    return redis.Redis.from_url(settings.redis_url)
 
 
 def _load_bot(session: Session, bot_id: int) -> Optional[Bot]:
@@ -205,8 +203,7 @@ def process_message(
     mentioned_user_ids: Optional[Set[str]] = None,
 ) -> Optional[Dict[str, Any]]:
     settings = get_settings()
-    redis_conn = get_redis()
-    policy = TurnPolicy(redis_conn)
+    policy = TurnPolicy()
 
     with Session(engine) as session:
         bot = _load_bot(session, bot_id)
@@ -217,6 +214,11 @@ def process_message(
         agents = _load_agents(session, bot_id)
         if not agents:
             logger.warning("Bot %s has no agents configured", bot_id)
+            return None
+
+        # Check if bot is paused
+        if bot.paused:
+            logger.debug("Bot %s is paused, ignoring message", bot_id)
             return None
 
         mention_ids = set(mentioned_user_ids or set())
@@ -234,18 +236,15 @@ def process_message(
             logger.debug("Bot %s skipping due to min gap", bot_id)
             return None
 
-        selector = RoundRobinSelector(redis_conn)
-        agent_id = selector.next_agent_id(bot_id, [agent.id for agent in agents])
-        agent_map = {agent.id: agent for agent in agents}
-        agent = agent_map[agent_id]
-
-        rag_chunks: List[Dict[str, str]] = []
-        if _should_trigger_rag(agent, text):
-            rag_chunks = _gather_rag_context(bot_id, text)
-
+        # Process agents in order_index order, accumulating outputs
+        # Pattern: conversation_history + last_message + [agent 0 output] + [agent 1 output] + ... + [response]
+        agents_sorted = sorted(agents, key=lambda a: a.order_index)
+        
+        # Original user message (cleaned)
         cleaned_text = text.replace("{RAG}", "").strip()
-        user_message = cleaned_text or text
-
+        original_message = cleaned_text or text
+        
+        # Build conversation history from Mattermost thread
         conversation_history = ""
         if thread_root_id:
             try:
@@ -259,24 +258,152 @@ def process_message(
                 trigger_post_id=trigger_post_id,
             )
 
-        llm_body = generate_llm_reply(
-            agent,
-            user_message,
-            rag_chunks,
-            conversation_history=conversation_history,
+        # Accumulate agent outputs as we process them
+        agent_outputs: List[str] = []
+        agent_output_logs: List[AgentOutputLog] = []
+        rag_chunks: List[Dict[str, str]] = []
+        final_agent = None
+        
+        # Process each agent in order
+        logger.info(
+            "Processing message for bot %s with %d agents (order: %s)",
+            bot_id,
+            len(agents_sorted),
+            [a.order_index for a in agents_sorted],
         )
-        reply_source = llm_body or user_message
-        reply_text = _build_agent_reply(agent, reply_source, rag_chunks)
+        logger.debug("Original message: %s", original_message[:200])
+        
+        for idx, agent in enumerate(agents_sorted):
+            final_agent = agent
+            logger.info(
+                "Processing agent %s (%s, order %s, role %s) - agent %d of %d",
+                agent.id,
+                agent.name,
+                agent.order_index,
+                agent.role,
+                idx + 1,
+                len(agents_sorted),
+            )
+            
+            # Build accumulated agent outputs string for this agent
+            # Include outputs naturally without explicit agent labels
+            accumulated_outputs = ""
+            if agent_outputs:
+                # Just include the outputs as additional context, separated by blank lines
+                accumulated_outputs = "\n\n".join(agent_outputs)
+                logger.debug(
+                    "Agent %s receiving %d previous agent outputs (%d chars)",
+                    agent.id,
+                    len(agent_outputs),
+                    len(accumulated_outputs),
+                )
+            
+            # Gather RAG context for this agent if needed
+            # Use original message for RAG queries to get consistent context
+            agent_rag_chunks: List[Dict[str, str]] = []
+            if _should_trigger_rag(agent, original_message):
+                logger.debug("Triggering RAG for agent %s", agent.id)
+                agent_rag_chunks = _gather_rag_context(bot_id, original_message)
+                logger.debug("Retrieved %d RAG chunks for agent %s", len(agent_rag_chunks), agent.id)
+                if not rag_chunks:  # Use first agent's RAG chunks for final reply
+                    rag_chunks = agent_rag_chunks
 
-        response = post_message(bot, channel_id, reply_text, root_id=thread_root_id)
-        policy.record_reply(bot_id, channel_id)
+            # Generate response with accumulated context
+            logger.debug(
+                "Calling LLM for agent %s (model: %s, temp: %s, max_tokens: %s)",
+                agent.id,
+                agent.model or "default",
+                agent.temperature,
+                agent.max_tokens,
+            )
+            llm_body = generate_llm_reply(
+                agent,
+                original_message,  # Always use original message
+                agent_rag_chunks,
+                conversation_history=conversation_history,
+                agent_outputs=accumulated_outputs if accumulated_outputs else None,
+            )
+            
+            # Accumulate this agent's output
+            if llm_body:
+                logger.info(
+                    "Agent %s produced output (%d chars): %s",
+                    agent.id,
+                    len(llm_body),
+                    llm_body[:150] + "..." if len(llm_body) > 150 else llm_body,
+                )
+                agent_outputs.append(llm_body)
+                agent_output_logs.append(
+                    AgentOutputLog(
+                        bot_id=bot_id,
+                        agent_id=agent.id,
+                        agent_name=agent.name,
+                        agent_role=agent.role,
+                        output_text=llm_body,
+                        channel_id=channel_id,
+                        thread_root_id=thread_root_id,
+                        trigger_post_id=trigger_post_id,
+                    )
+                )
+            else:
+                logger.warning("Agent %s produced no output", agent.id)
+            # If no response, agent_outputs list stays the same (agent didn't contribute)
+
+        if agent_output_logs:
+            session.add_all(agent_output_logs)
+            session.commit()
+
+        # Post the final agent's response (last in the chain)
+        logger.info(
+            "Agent processing complete for bot %s: %d agents processed, %d outputs generated",
+            bot_id,
+            len(agents_sorted),
+            len(agent_outputs),
+        )
+        if final_agent and agent_outputs:
+            # Check for new messages in thread if cancel_on_new_message is enabled
+            if bot.cancel_on_new_message and thread_root_id and trigger_post_id:
+                try:
+                    # Fetch thread again to check for new messages
+                    current_thread_posts = fetch_thread_messages(bot, thread_root_id)
+                    if current_thread_posts:
+                        # Get the timestamp of the trigger post
+                        trigger_post = next(
+                            (p for p in current_thread_posts if p.get("id") == trigger_post_id),
+                            None
+                        )
+                        if trigger_post:
+                            trigger_timestamp = trigger_post.get("create_at", 0)
+                            # Check if any post has a timestamp after the trigger
+                            for post in current_thread_posts:
+                                post_id = post.get("id")
+                                post_timestamp = post.get("create_at", 0)
+                                # Skip the trigger post itself
+                                if post_id != trigger_post_id and post_timestamp > trigger_timestamp:
+                                    logger.info(
+                                        "Bot %s cancelling response due to new message in thread (post %s after trigger %s)",
+                                        bot_id, post_id, trigger_post_id
+                                    )
+                                    return None
+                except Exception:
+                    logger.exception("Failed to check for new messages in thread, proceeding with response")
+            
+            # Use the last agent's output as the final response
+            reply_source = agent_outputs[-1]
+            reply_text = _build_agent_reply(final_agent, reply_source, rag_chunks)
+            response = post_message(bot, channel_id, reply_text, root_id=thread_root_id)
+            policy.record_reply(bot_id, channel_id)
+            MESSAGES_PROCESSED.labels(bot_id=str(bot_id)).inc()
+            return {"agent_id": final_agent.id, "agent_name": final_agent.name, "post": response}
+        
+        # No agents configured or no outputs generated
+        return None
         MESSAGES_PROCESSED.labels(bot_id=str(bot_id)).inc()
         return {"agent_id": agent.id, "agent_name": agent.name, "post": response}
 
 
 def run_websocket_listener(bot_id: int) -> None:
     """Entry point for a long-running websocket listener job."""
-
     logger.info("Starting websocket listener for bot %s", bot_id)
     try:
         init_db()
@@ -323,6 +450,26 @@ def run_websocket_listener(bot_id: int) -> None:
 
     logger.info("Websocket listener connected for bot %s (user %s)", bot_id, bot_user_id)
 
+    # Create a new event loop for this thread and set it as the default
+    # This must be done before init_websocket is called
+    # mattermostdriver's init_websocket uses asyncio.get_event_loop() internally
+    try:
+        # Try to get existing loop first (shouldn't exist in a new thread)
+        loop = asyncio.get_event_loop()
+        if loop.is_closed():
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
+    except RuntimeError:
+        # No event loop exists, create a new one
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+    
+    # Verify the loop is set correctly
+    current_loop = asyncio.get_event_loop()
+    if current_loop is not loop:
+        logger.warning("Event loop mismatch for bot %s, resetting...", bot_id)
+        asyncio.set_event_loop(loop)
+
     async def handle_event(raw_event: str) -> None:
         try:
             event: Dict[str, Any] = json.loads(raw_event)
@@ -350,6 +497,8 @@ def run_websocket_listener(bot_id: int) -> None:
         message_text = post.get("message", "")
         channel_id = post.get("channel_id")
         # logger.debug("event posted: %s %s", channel_id, message_text)
+        print(f"event posted: {channel_id} {message_text}")
+        
         if not channel_id:
             return
 
@@ -363,7 +512,6 @@ def run_websocket_listener(bot_id: int) -> None:
 
         thread_root_id = post.get("root_id") or post.get("id")
 
-        loop = asyncio.get_running_loop()
         mentioned_user_ids = _extract_mention_user_ids(
             data.get("mentions"),
             (post.get("metadata") or {}).get("mentions"),
@@ -381,8 +529,9 @@ def run_websocket_listener(bot_id: int) -> None:
             mentioned_user_ids=mentioned_user_ids,
         )
 
+        # Run the callback directly (process_message is synchronous)
         try:
-            result = await loop.run_in_executor(None, callback)
+            result = callback()
         except Exception:  # pragma: no cover - defensive logging
             logger.exception("Error processing message for bot %s", bot_id)
             return
@@ -397,15 +546,32 @@ def run_websocket_listener(bot_id: int) -> None:
             )
 
     try:
+        # init_websocket is a blocking call that internally uses asyncio
+        # It needs the event loop to be set in this thread
+        # The loop we created above should be found by asyncio.get_event_loop()
+        # init_websocket calls loop.run_until_complete() which will run the loop
+        # This should make asyncio.get_running_loop() work inside websockets.connect()
         driver.init_websocket(handle_event, websocket_cls=ClientWebsocket)
     except Exception:  # pragma: no cover - websocket failure
         logger.exception("Websocket listener terminated unexpectedly for bot %s", bot_id)
     finally:
+        try:
+            # Cancel all pending tasks
+            pending = asyncio.all_tasks(loop)
+            for task in pending:
+                task.cancel()
+            if pending:
+                loop.run_until_complete(asyncio.gather(*pending, return_exceptions=True))
+        except Exception:
+            pass
         if getattr(driver, "websocket", None):
             try:
                 driver.disconnect()
             except Exception:  # pragma: no cover - defensive cleanup
                 logger.debug("Driver disconnect failed for bot %s", bot_id)
+        loop.close()
+
+
 
 
 

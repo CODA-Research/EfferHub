@@ -22,6 +22,8 @@ class Bot(SQLModel, table=True):
     engage_on_mention: bool = Field(default=True)
     reply_probability: int = Field(default=100, ge=0, le=100)
     min_gap_seconds: int = Field(default=30, ge=0)
+    cancel_on_new_message: bool = Field(default=False)
+    paused: bool = Field(default=False)
     mode: str = Field(default="multi", max_length=16)
 
     created_at: datetime = Field(
@@ -59,8 +61,9 @@ class Agent(SQLModel, table=True):
     prompt_text: str = Field(sa_column=Column(Text, nullable=False))
 
     tools_enabled: list[str] = Field(default_factory=list, sa_column=Column(JSON, nullable=False, default=list))
-    temperature: float = Field(default=0.5, ge=0.0, le=2.0)
-    max_tokens: int = Field(default=512, ge=16, le=4096)
+    temperature: float = Field(default=0.8, ge=0.0, le=2.0)
+    max_tokens: int = Field(default=2048, ge=16, le=4096)
+    model: Optional[str] = Field(default=None, max_length=128)
     order_index: int = Field(default=0, sa_column=Column(Integer, nullable=False))
 
     created_at: datetime = Field(
@@ -99,3 +102,19 @@ class RagFile(SQLModel, table=True):
     )
 
 
+class AgentOutputLog(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    bot_id: int = Field(foreign_key="bot.id", nullable=False, index=True)
+    agent_id: int = Field(foreign_key="agent.id", nullable=False, index=True)
+
+    agent_name: str = Field(max_length=128, nullable=False)
+    agent_role: str = Field(max_length=128, nullable=False)
+    output_text: str = Field(sa_column=Column(Text, nullable=False))
+    channel_id: str = Field(max_length=128, nullable=False)
+    thread_root_id: Optional[str] = Field(default=None, max_length=128)
+    trigger_post_id: Optional[str] = Field(default=None, max_length=128)
+
+    created_at: datetime = Field(
+        default_factory=datetime.utcnow,
+        sa_column=Column(DateTime, nullable=False, default=datetime.utcnow, index=True),
+    )

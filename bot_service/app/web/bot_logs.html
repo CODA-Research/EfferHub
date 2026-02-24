@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Agent Logs</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link rel="stylesheet" href="{{ static_path }}/styles.css" />
+    <script defer src="{{ static_path }}/manage.js"></script>
+    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  </head>
+  <body>
+    <nav class="navbar navbar-dark bg-primary">
+      <div class="container-fluid">
+        <span class="navbar-brand mb-0 h1">Bot Agent Logs</span>
+        <div class="d-flex gap-2">
+          <a href="{{ with_base('/bots/' ~ bot_id ~ '/view') }}" class="btn btn-outline-light">Back to Bot</a>
+          <a href="{{ home_path }}" class="btn btn-outline-light">Dashboard</a>
+        </div>
+      </div>
+    </nav>
+
+    <main class="container-fluid py-4" x-data="BotLogs({{ bot_id }})" x-init="init()">
+      <div class="row">
+        <div class="col-12">
+          <div class="card bg-dark border-primary">
+            <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+              <h2 class="mb-0">Latest Agent Outputs</h2>
+            </div>
+            <div class="card-body">
+              <template x-if="loading">
+                <div class="text-center py-4">
+                  <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                  </div>
+                </div>
+              </template>
+
+              <template x-if="error">
+                <div class="alert alert-danger" x-text="error"></div>
+              </template>
+
+              <template x-if="!loading && logs.length === 0">
+                <div class="alert alert-secondary mb-0">No agent outputs logged yet for this bot.</div>
+              </template>
+
+              <div class="row g-3" x-show="logs.length > 0">
+                <template x-for="entry in logs" :key="entry.id">
+                  <div class="col-12">
+                    <div class="card bg-dark border-secondary">
+                      <div class="card-header d-flex justify-content-between align-items-center">
+                        <div>
+                          <strong>Agent Output</strong>
+                          <span
+                            class="badge ms-2"
+                            :style="agentTagStyle(entry.agent_id)"
+                            x-text="entry.agent_name"
+                          ></span>
+                          <span class="badge bg-secondary ms-2" x-text="entry.agent_role"></span>
+                        </div>
+                        <small class="text-muted" x-text="formatDate(entry.created_at)"></small>
+                      </div>
+                      <div class="card-body">
+                        <div class="d-flex justify-content-between mb-2">
+                          <small class="text-muted">
+                            <span>Channel:</span> <code x-text="entry.channel_id"></code>
+                          </small>
+                        </div>
+                        <pre class="bg-black text-light p-3 rounded mt-2 mb-0" style="white-space: pre-wrap;" x-text="entry.output_text"></pre>
+                      </div>
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+    <script>
+      window.__BOT_DASHBOARD_BASE_PATH__ = "{{ base_path }}";
+      window.CSRF_TOKEN = "{{ csrf_token }}";
+
+      // Keep this page self-contained so logs still load even if static manage.js is cached.
+      (() => {
+        const rawBasePath = window.__BOT_DASHBOARD_BASE_PATH__ || "";
+        const normalizedBasePath = (() => {
+          if (!rawBasePath || rawBasePath === "/") return "";
+          return `/${rawBasePath.replace(/^\/+/, "").replace(/\/+$/, "")}`;
+        })();
+
+        const withBasePath = (path = "/") => {
+          if (!normalizedBasePath) return path;
+          if (path === "/") return `${normalizedBasePath}/`;
+          const ensured = path.startsWith("/") ? path : `/${path}`;
+          return `${normalizedBasePath}${ensured}`;
+        };
+
+        window.BotLogs = (botId) => ({
+          loading: false,
+          error: null,
+          logs: [],
+          agentTagPalette: [
+            "#0d6efd",
+            "#6f42c1",
+            "#20c997",
+            "#fd7e14",
+            "#d63384",
+            "#198754",
+            "#dc3545",
+            "#0dcaf0",
+            "#ffc107",
+            "#6610f2",
+          ],
+
+          async init() {
+            await this.fetchLogs();
+            setInterval(() => {
+              this.fetchLogs();
+            }, 10000);
+          },
+
+          formatDate(value) {
+            if (!value) return "";
+            const date = new Date(value);
+            if (Number.isNaN(date.getTime())) return value;
+            return date.toLocaleString();
+          },
+
+          agentTagStyle(agentId) {
+            const color = this.agentTagPalette[Math.abs(Number(agentId)) % this.agentTagPalette.length];
+            return `background-color: ${color}; color: #fff;`;
+          },
+
+          async fetchLogs() {
+            this.loading = true;
+            try {
+              const response = await fetch(
+                withBasePath(`/bots/${botId}/agent-logs?limit=50`),
+                { credentials: "same-origin" }
+              );
+              if (!response.ok) {
+                throw new Error("Failed to load agent logs");
+              }
+
+              const entries = await response.json();
+              this.logs = entries.sort((a, b) => {
+                return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+              });
+              this.error = null;
+            } catch (error) {
+              console.error(error);
+              this.error = error.message || "Failed to load agent logs";
+            } finally {
+              this.loading = false;
+            }
+          },
+        });
+      })();
+    </script>
+  </body>
+</html>
+

@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 import logging
+import sys
+import threading
 from pathlib import Path
+from typing import List
 
+import httpx
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -13,13 +17,17 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from .api import routes_admin, routes_agents, routes_auth, routes_bots
 from .config import get_settings
-from .db import init_db
+from .db import engine, init_db
 from .logging import configure_logging
-from .models import Bot
+from .models import Agent, Bot
+from .runtime import ensure_ws_listener
 from .security import issue_csrf_token, require_admin_session
 
 
 logger = logging.getLogger(__name__)
+
+# Cache for Ollama models loaded on startup
+_ollama_models_cache: List[str] = []
 
 
 def create_app() -> FastAPI:
@@ -93,8 +101,6 @@ def create_app() -> FastAPI:
 
         from sqlmodel import Session
 
-        from .db import engine
-
         with Session(engine) as session:
             bot = session.get(Bot, bot_id)
             if not bot:
@@ -125,6 +131,7 @@ def create_app() -> FastAPI:
                 "base_path": base_path,
                 "static_path": with_base("/static"),
                 "home_path": with_base("/"),
+                "available_models": _ollama_models_cache,
             },
         )
 
@@ -144,13 +151,91 @@ def create_app() -> FastAPI:
             },
         )
 
+    @app.get(with_base("/bots/{bot_id}/logs"), response_class=HTMLResponse)
+    async def logs_page(request: Request, bot_id: int) -> HTMLResponse:
+        require_admin_session(request)
+        csrf_token = issue_csrf_token(request)
+        return templates.TemplateResponse(
+            "bot_logs.html",
+            {
+                "request": request,
+                "bot_id": bot_id,
+                "csrf_token": csrf_token,
+                "base_path": base_path,
+                "static_path": with_base("/static"),
+                "home_path": with_base("/"),
+            },
+        )
+
     if base_path:
 
         @app.get(base_path, include_in_schema=False)
         async def base_redirect() -> RedirectResponse:
             return RedirectResponse(url=with_base("/"), status_code=308)
 
+    @app.on_event("startup")
+    async def startup_init() -> None:
+        """Initialize websocket listeners for all existing bots on startup and load Ollama models."""
+        # Load Ollama models on startup
+        _load_ollama_models()
+        
+        logger.info("Initializing websocket listeners for existing bots...")
+        try:
+            from sqlmodel import Session, select
+
+            with Session(engine) as session:
+                bots = session.exec(select(Bot)).all()
+                for bot in bots:
+                    # Only start listener if bot has at least one agent
+                    agents = session.exec(select(Agent).where(Agent.bot_id == bot.id)).all()
+                    if agents:
+                        logger.info("Starting websocket listener for bot %s (%s)", bot.id, bot.name)
+                        ensure_ws_listener(bot.id)
+                    else:
+                        logger.debug("Skipping bot %s (%s) - no agents configured", bot.id, bot.name)
+        except Exception:  # pragma: no cover - defensive logging
+            logger.exception("Failed to initialize websocket listeners on startup")
+
+    @app.on_event("shutdown")
+    async def shutdown_cleanup() -> None:
+        """Clean up listener threads on shutdown."""
+        from .runtime import _listener_threads, _listener_threads_lock
+        
+        logger.info("Shutting down websocket listeners...")
+        with _listener_threads_lock:
+            threads = list(_listener_threads.values())
+            _listener_threads.clear()
+        
+        # Threads are daemon threads, so they'll be killed when main process exits
+        # But we can log that we're shutting down
+        logger.info("Shutdown complete (%d listener threads were running)", len(threads))
+
     return app
+
+
+def _load_ollama_models() -> None:
+    """Load available Ollama models on startup and cache them."""
+    global _ollama_models_cache
+    settings = get_settings()
+    base_url = str(settings.ollama_base_url).rstrip("/")
+    
+    try:
+        with httpx.Client(timeout=10.0) as client:
+            response = client.get(f"{base_url}/api/tags", follow_redirects=True)
+            response.raise_for_status()
+            data = response.json()
+            
+            # Extract model names from the response
+            models = [model.get("name", "") for model in data.get("models", [])]
+            models = [m for m in models if m]  # Filter out empty strings
+            _ollama_models_cache = models
+            logger.info("Loaded %d Ollama models on startup: %s", len(models), ", ".join(models) if models else "none")
+    except httpx.HTTPError as e:
+        logger.warning("Failed to fetch Ollama models on startup: %s", e)
+        _ollama_models_cache = []
+    except Exception as e:
+        logger.exception("Unexpected error fetching Ollama models on startup")
+        _ollama_models_cache = []
 
 
 app = create_app()
