@@ -6,7 +6,7 @@
     <title>Bot Detail</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" />
     <link rel="stylesheet" href="{{ static_path }}/styles.css" />
-    <script defer src="{{ static_path }}/manage.js"></script>
+    <script defer src="{{ static_path }}/manage.js?v=reply-decay"></script>
     <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
   </head>
   <body>
@@ -77,6 +77,11 @@
                     <input type="number" min="0" max="100" class="form-control bg-dark text-light border-secondary" x-model.number="bot.reply_probability" />
                   </div>
                   <div class="mb-3">
+                    <label class="form-label" for="reply_decay_limit">Reply decay limit</label>
+                    <input id="reply_decay_limit" type="number" min="0" class="form-control bg-dark text-light border-secondary" x-model.number="bot.reply_decay_limit" />
+                    <small class="form-text text-muted">0 keeps the reply chance constant. Otherwise it falls as the thread approaches this many replies, and reaches 0 at the limit.</small>
+                  </div>
+                  <div class="mb-3">
                     <label class="form-label">Min Gap Seconds</label>
                     <input type="number" min="0" class="form-control bg-dark text-light border-secondary" x-model.number="bot.min_gap_seconds" />
                   </div>
@@ -90,14 +95,31 @@
                     </div>
                   </div>
                   <div class="mb-3">
-                    <label class="form-label">Cancel on New Message</label>
-                    <div class="btn-group" role="group" aria-label="Cancel on new message">
-                      <input type="radio" class="btn-check" name="cancel_on_new_message" id="cancel_on_new_message_true" :value="true" x-model="bot.cancel_on_new_message" />
-                      <label class="btn btn-outline-primary" for="cancel_on_new_message_true">Yes</label>
-                      <input type="radio" class="btn-check" name="cancel_on_new_message" id="cancel_on_new_message_false" :value="false" x-model="bot.cancel_on_new_message" />
-                      <label class="btn btn-outline-primary" for="cancel_on_new_message_false">No</label>
+                    <label class="form-label">Reply As</label>
+                    <div class="btn-group" role="group" aria-label="Reply as">
+                      <input type="radio" class="btn-check" name="reply_in_thread" id="reply_in_thread_true" :value="true" x-model="bot.reply_in_thread" />
+                      <label class="btn btn-outline-primary" for="reply_in_thread_true">Thread</label>
+                      <input type="radio" class="btn-check" name="reply_in_thread" id="reply_in_thread_false" :value="false" x-model="bot.reply_in_thread" />
+                      <label class="btn btn-outline-primary" for="reply_in_thread_false">New message</label>
                     </div>
-                    <small class="form-text text-muted">If enabled, the bot will cancel its response if new messages arrive in the thread before posting</small>
+                    <small class="form-text text-muted">Thread keeps the reply under the message. New message posts it on its own in the channel.</small>
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label" for="context_scope">Context</label>
+                    <select id="context_scope" class="form-select bg-dark text-light border-secondary" x-model="bot.context_scope">
+                      <option value="thread">This thread</option>
+                      <option value="channel">Channel</option>
+                    </select>
+                    <small class="form-text text-muted">This thread shows only the messages in the thread being answered. Channel also includes recent messages from other threads.</small>
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label" for="on_new_message">On new messages</label>
+                    <select id="on_new_message" class="form-select bg-dark text-light border-secondary" x-model="bot.on_new_message">
+                      <option value="ignore">Do nothing</option>
+                      <option value="cancel">Cancel</option>
+                      <option value="rewrite">Rewrite with new context</option>
+                    </select>
+                    <small class="form-text text-muted">Do nothing posts the reply anyway. Cancel drops it. Rewrite starts the reply over so it includes the newer message. This watches the same messages selected under Context.</small>
                   </div>
                   <div class="d-flex gap-2">
                     <button type="submit" class="btn btn-primary">Save</button>

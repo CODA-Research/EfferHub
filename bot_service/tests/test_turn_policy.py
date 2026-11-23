@@ -20,6 +20,16 @@ def test_probability_distribution():
     assert 0.2 < ratio < 0.4
 
 
+def test_reply_chance_decays_toward_the_thread_limit():
+    policy = TurnPolicy()
+    assert policy.decayed_probability(22, 0, 0) == 22
+    assert policy.decayed_probability(22, 0, 10) == 22
+    assert policy.decayed_probability(22, 5, 10) == 11
+    assert policy.decayed_probability(22, 9, 10) == 2
+    assert policy.decayed_probability(22, 10, 10) == 0
+    assert policy.decayed_probability(22, 14, 10) == 0
+
+
 def test_min_gap_enforcement():
     redis_conn = fakeredis.FakeRedis()
     policy = TurnPolicy(redis_conn)

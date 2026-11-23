@@ -57,7 +57,11 @@ window.BotDashboard = (csrfToken, basePath = normalizedBasePath) => ({
     default_channel_id: "",
     mm_token: "",
     engage_on_mention: true,
+    reply_in_thread: true,
+    context_scope: "thread",
+    on_new_message: "ignore",
     reply_probability: 100,
+    reply_decay_limit: 0,
     min_gap_seconds: 30,
     mode: "multi",
   },
@@ -171,7 +175,11 @@ window.BotDashboard = (csrfToken, basePath = normalizedBasePath) => ({
         default_channel_id: "",
         mm_token: "",
         engage_on_mention: true,
+        reply_in_thread: true,
+        context_scope: "thread",
+        on_new_message: "ignore",
         reply_probability: 100,
+    reply_decay_limit: 0,
         min_gap_seconds: 30,
         mode: "multi",
       };
@@ -235,6 +243,28 @@ window.BotDetail = (botId, csrfToken, basePath = normalizedBasePath) => ({
   apiFetch: buildApi(csrfToken),
   basePath,
 
+  normalizeBoolean(value, defaultValue = false) {
+    if (typeof value === "boolean") return value;
+    if (typeof value === "number") return value !== 0;
+    if (typeof value === "string") {
+      const normalized = value.trim().toLowerCase();
+      if (["true", "1", "yes", "on"].includes(normalized)) return true;
+      if (["false", "0", "no", "off", ""].includes(normalized)) return false;
+    }
+    return defaultValue;
+  },
+
+  normalizeContextScope(value) {
+    return value === "channel" ? "channel" : "thread";
+  },
+
+  normalizeOnNewMessage(value, cancelFlag) {
+    if (value === "ignore" || value === "cancel" || value === "rewrite") {
+      return value;
+    }
+    return this.normalizeBoolean(cancelFlag, false) ? "cancel" : "ignore";
+  },
+
   buildUrl(path) {
     return withBasePath(path);
   },
@@ -255,6 +285,12 @@ window.BotDetail = (botId, csrfToken, basePath = normalizedBasePath) => ({
         throw new Error("Failed to fetch bot");
       }
       this.bot = await response.json();
+      if (this.bot) {
+        this.bot.engage_on_mention = this.normalizeBoolean(this.bot.engage_on_mention, true);
+        this.bot.reply_in_thread = this.normalizeBoolean(this.bot.reply_in_thread, true);
+        this.bot.context_scope = this.normalizeContextScope(this.bot.context_scope);
+        this.bot.on_new_message = this.normalizeOnNewMessage(this.bot.on_new_message, this.bot.cancel_on_new_message);
+      }
       this.tokenInput = "";
     } catch (error) {
       this.error = "Failed to load bot";
@@ -296,10 +332,13 @@ window.BotDetail = (botId, csrfToken, basePath = normalizedBasePath) => ({
         name: this.bot.name,
         description: this.bot.description,
         default_channel_id: this.bot.default_channel_id,
-        engage_on_mention: this.bot.engage_on_mention,
+        engage_on_mention: this.normalizeBoolean(this.bot.engage_on_mention, true),
         reply_probability: this.bot.reply_probability,
+        reply_decay_limit: Number.isFinite(Number(this.bot.reply_decay_limit)) ? Number(this.bot.reply_decay_limit) : 0,
         min_gap_seconds: this.bot.min_gap_seconds,
-        cancel_on_new_message: this.bot.cancel_on_new_message ?? false,
+        on_new_message: this.normalizeOnNewMessage(this.bot.on_new_message, this.bot.cancel_on_new_message),
+        reply_in_thread: this.normalizeBoolean(this.bot.reply_in_thread, true),
+        context_scope: this.normalizeContextScope(this.bot.context_scope),
         mode: this.bot.mode,
       };
       const trimmedToken = this.tokenInput.trim();
@@ -365,8 +404,20 @@ window.BotDetail = (botId, csrfToken, basePath = normalizedBasePath) => ({
 window.BotLogs = (botId, basePath = normalizedBasePath) => ({
   loading: false,
   error: null,
-  groupedLogs: [],
+  logs: [],
   basePath,
+  agentTagPalette: [
+    "#0d6efd",
+    "#6f42c1",
+    "#20c997",
+    "#fd7e14",
+    "#d63384",
+    "#198754",
+    "#dc3545",
+    "#0dcaf0",
+    "#ffc107",
+    "#6610f2",
+  ],
 
   async init() {
     await this.fetchLogs();
@@ -388,33 +439,23 @@ window.BotLogs = (botId, basePath = normalizedBasePath) => ({
     return date.toLocaleString();
   },
 
+  agentTagStyle(agentId) {
+    const color = this.agentTagPalette[Math.abs(Number(agentId)) % this.agentTagPalette.length];
+    return `background-color: ${color}; color: #fff;`;
+  },
+
   async fetchLogs() {
     this.loading = true;
     try {
-      const response = await fetch(withBasePath(`/bots/${botId}/agent-logs?limit=150`), {
+      const response = await fetch(withBasePath(`/bots/${botId}/agent-logs?limit=50`), {
         credentials: "same-origin",
       });
       if (!response.ok) {
         throw new Error("Failed to load agent logs");
       }
       const entries = await response.json();
-      const grouped = new Map();
-      entries.forEach((entry) => {
-        const key = String(entry.agent_id);
-        if (!grouped.has(key)) {
-          grouped.set(key, {
-            agent_id: entry.agent_id,
-            agent_name: entry.agent_name,
-            agent_role: entry.agent_role,
-            latest_at: entry.created_at,
-            entries: [],
-          });
-        }
-        const group = grouped.get(key);
-        group.entries.push(entry);
-      });
-      this.groupedLogs = Array.from(grouped.values()).sort((a, b) => {
-        return new Date(b.latest_at).getTime() - new Date(a.latest_at).getTime();
+      this.logs = entries.sort((a, b) => {
+        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
       });
       this.error = null;
     } catch (error) {
@@ -447,6 +488,7 @@ window.AgentManager = (botId, csrfToken, basePath = normalizedBasePath) => ({
     prompt_text: "You are a helpful agent.",
     tools_enabled: [],
     temperature: 0.8,
+    top_p: 0.9,
     max_tokens: 2048,
     model: "",
     order_index: null,
@@ -522,6 +564,7 @@ window.AgentManager = (botId, csrfToken, basePath = normalizedBasePath) => ({
       prompt_text: agent.prompt_text,
       tools_enabled: agent.tools_enabled || [],
       temperature: agent.temperature ?? 0.8,
+      top_p: agent.top_p ?? 0.9,
       max_tokens: agent.max_tokens ?? 2048,
       model: agent.model || "",
       order_index: agent.order_index,
@@ -540,6 +583,7 @@ window.AgentManager = (botId, csrfToken, basePath = normalizedBasePath) => ({
       prompt_text: "You are a helpful agent.",
       tools_enabled: [],
       temperature: 0.8,
+      top_p: 0.9,
       max_tokens: 2048,
       model: "",
       order_index: null,
@@ -559,6 +603,7 @@ window.AgentManager = (botId, csrfToken, basePath = normalizedBasePath) => ({
         prompt_text: this.newAgent.prompt_text,
         tools_enabled: Array.isArray(this.newAgent.tools_enabled) ? this.newAgent.tools_enabled : this.parseTools(this.newAgent.tools_enabled),
         temperature: this.newAgent.temperature ?? 0.8,
+        top_p: this.newAgent.top_p ?? 0.9,
         max_tokens: this.newAgent.max_tokens ?? 2048,
         model: this.newAgent.model || null,
         order_index: this.newAgent.order_index !== null ? this.newAgent.order_index : undefined,
@@ -575,6 +620,7 @@ window.AgentManager = (botId, csrfToken, basePath = normalizedBasePath) => ({
         prompt_text: "You are a helpful agent.",
         tools_enabled: [],
         temperature: 0.8,
+        top_p: 0.9,
         max_tokens: 2048,
         model: "",
         order_index: null,
@@ -594,6 +640,7 @@ window.AgentManager = (botId, csrfToken, basePath = normalizedBasePath) => ({
         prompt_text: this.newAgent.prompt_text,
         tools_enabled: Array.isArray(this.newAgent.tools_enabled) ? this.newAgent.tools_enabled : this.parseTools(this.newAgent.tools_enabled),
         temperature: this.newAgent.temperature,
+        top_p: this.newAgent.top_p ?? 0.9,
         max_tokens: this.newAgent.max_tokens,
         model: this.newAgent.model || null,
         order_index: this.newAgent.order_index,
@@ -628,6 +675,8 @@ window.AgentManager = (botId, csrfToken, basePath = normalizedBasePath) => ({
 window.RagManager = (botId, csrfToken, basePath = normalizedBasePath) => ({
   files: [],
   loading: false,
+  uploading: false,
+  uploadStatus: "",
   error: null,
   apiFetch: buildApi(csrfToken),
   basePath,
@@ -653,26 +702,54 @@ window.RagManager = (botId, csrfToken, basePath = normalizedBasePath) => ({
   },
 
   async upload(event) {
-    const file = event.target.files[0];
-    if (!file) return;
-    const formData = new FormData();
-    formData.append("file", file);
+    const selected = Array.from(event.target.files || []);
+    if (!selected.length || this.uploading) return;
+    this.uploading = true;
+    this.error = null;
+    this.uploadStatus = "";
+    const failures = [];
     try {
-      const response = await fetch(withBasePath(`/bots/${botId}/rag/upload`), {
-        method: "POST",
-        body: formData,
-        headers: { "x-csrf-token": csrfToken },
-        credentials: "same-origin",
-      });
-      if (!response.ok) {
-        const text = await response.text();
-        throw new Error(text || "Upload failed");
+      for (let index = 0; index < selected.length; index += 1) {
+        const file = selected[index];
+        this.uploadStatus = `Indexing ${index + 1} of ${selected.length}: ${file.name}`;
+        const formData = new FormData();
+        formData.append("file", file);
+        const response = await fetch(withBasePath(`/bots/${botId}/rag/upload`), {
+          method: "POST",
+          body: formData,
+          headers: { "x-csrf-token": csrfToken },
+          credentials: "same-origin",
+        });
+        if (!response.ok) {
+          let detail = "";
+          try {
+            const payload = await response.json();
+            detail = payload.detail || "";
+          } catch (parseError) {
+            detail = "";
+          }
+          failures.push(`${file.name}: ${detail || "Upload failed"}`);
+          continue;
+        }
+        const record = await response.json();
+        this.files.unshift(record);
       }
-      const record = await response.json();
-      this.files.push(record);
       event.target.value = "";
+      const indexed = selected.length - failures.length;
+      if (failures.length) {
+        this.error = failures.join("; ");
+        this.uploadStatus = indexed ? `Indexed ${indexed} of ${selected.length} files.` : "";
+      } else {
+        this.error = null;
+        this.uploadStatus = selected.length === 1
+          ? "Done. File indexed successfully."
+          : `Done. ${selected.length} files indexed successfully.`;
+      }
     } catch (error) {
       this.error = error.message;
+      this.uploadStatus = "";
+    } finally {
+      this.uploading = false;
     }
   },
 

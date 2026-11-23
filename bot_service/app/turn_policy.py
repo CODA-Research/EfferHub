@@ -35,6 +35,17 @@ class TurnPolicy:
             return False
         return random.random() < (probability / 100.0)
 
+    @staticmethod
+    def decayed_probability(base_probability: int, reply_count: int, limit: int) -> int:
+        """Linear decay from the full chance at zero replies down to zero at the limit."""
+        if limit <= 0:
+            return base_probability
+        remaining = limit - max(reply_count, 0)
+        if remaining <= 0:
+            return 0
+        scaled = base_probability * remaining / limit
+        return max(0, min(100, int(round(scaled))))
+
     def min_gap_ok(self, bot_id: int, channel_id: str, min_gap_seconds: int) -> bool:
         if min_gap_seconds <= 0:
             return True

@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from typing import Any, Dict, List, Optional
 
+import httpx
 from mattermostdriver import Driver
 
 from .config import get_settings
@@ -18,6 +19,7 @@ class MattermostClient:
 
     def __init__(self, bot_token: str) -> None:
         settings = get_settings()
+        self._settings = settings
         self._driver = Driver(
             {
                 "url": settings.mattermost_url.host,
@@ -53,6 +55,28 @@ class MattermostClient:
         channel_id = self.open_dm(user_id)
         return self.post_message(channel_id, message)
 
+    def publish_typing(self, channel_id: str, parent_id: Optional[str] = None) -> None:
+        user_id = self._driver.client.userid
+        if not user_id:
+            logger.debug("Skipping typing indicator: bot user id missing")
+            return
+
+        url = (
+            f"{self._settings.mattermost_scheme}://{self._settings.mattermost_url.host}:"
+            f"{self._settings.mattermost_port}/api/v4/users/{user_id}/typing"
+        )
+        payload: Dict[str, str] = {"channel_id": channel_id}
+        if parent_id:
+            payload["parent_id"] = parent_id
+
+        headers = {"Authorization": f"Bearer {self._bot_token}"}
+        try:
+            with httpx.Client(timeout=5.0) as client:
+                response = client.post(url, json=payload, headers=headers, follow_redirects=True)
+                response.raise_for_status()
+        except Exception:
+            logger.debug("Failed to publish typing indicator for channel %s", channel_id, exc_info=True)
+
     def get_thread_messages(self, root_post_id: str) -> List[Dict[str, Any]]:
         try:
             thread = self._driver.posts.get_thread(root_post_id)
@@ -69,6 +93,30 @@ class MattermostClient:
             messages = sorted(posts_map.values(), key=lambda post: post.get("create_at", 0))
 
         return messages
+
+    def get_recent_channel_posts(self, channel_id: str, per_page: int = 20) -> List[Dict[str, Any]]:
+        try:
+            result = self._driver.posts.get_posts_for_channel(
+                channel_id,
+                params={"page": 0, "per_page": per_page},
+            )
+        except Exception:
+            logger.exception("Failed to fetch posts for channel %s", channel_id)
+            return []
+
+        posts_map = (result or {}).get("posts") or {}
+        order = (result or {}).get("order") or []
+        if order:
+            # Channel order is newest first. Callers expect oldest first.
+            return [posts_map[post_id] for post_id in reversed(order) if post_id in posts_map]
+        return sorted(posts_map.values(), key=lambda post: post.get("create_at", 0))
+
+    def get_user(self, user_id: str) -> Optional[Dict[str, Any]]:
+        try:
+            return self._driver.users.get_user(user_id=user_id)
+        except Exception:
+            logger.debug("Failed to fetch user profile for %s", user_id, exc_info=True)
+            return None
 
     def get_channels(self) -> List[Dict[str, Any]]:
         """Get all channels the bot has access to."""

@@ -32,6 +32,11 @@ def post_dm(bot: Bot, user_id: str, text: str) -> Dict[str, Any]:
     return client.post_dm(user_id=user_id, message=text)
 
 
+def publish_typing_indicator(bot: Bot, channel_id: str, root_id: Optional[str] = None) -> None:
+    client = _client_for_bot(bot)
+    client.publish_typing(channel_id=channel_id, parent_id=root_id)
+
+
 def upload_and_post(bot: Bot, channel_id: str, file_bytes_list: Iterable[bytes], filenames: Iterable[str], message: str = "") -> Dict[str, Any]:
     client = _client_for_bot(bot)
     file_bytes: List[bytes] = list(file_bytes_list)
@@ -50,5 +55,26 @@ def upload_and_post(bot: Bot, channel_id: str, file_bytes_list: Iterable[bytes],
 def fetch_thread_messages(bot: Bot, root_post_id: str) -> List[Dict[str, Any]]:
     client = _client_for_bot(bot)
     return client.get_thread_messages(root_post_id)
+
+
+def fetch_recent_channel_posts(bot: Bot, channel_id: str, per_page: int = 20) -> List[Dict[str, Any]]:
+    client = _client_for_bot(bot)
+    return client.get_recent_channel_posts(channel_id, per_page=per_page)
+
+
+def resolve_user_handles(bot: Bot, user_ids: Iterable[str]) -> Dict[str, str]:
+    client = _client_for_bot(bot)
+    mapping: Dict[str, str] = {}
+    for user_id in user_ids:
+        uid = (user_id or "").strip()
+        if not uid:
+            continue
+        profile = client.get_user(uid)
+        if not profile:
+            continue
+        username = (profile.get("username") or "").strip()
+        if username:
+            mapping[uid] = f"@{username}"
+    return mapping
 
 

@@ -139,6 +139,14 @@ def create_app() -> FastAPI:
     async def rag_page(request: Request, bot_id: int) -> HTMLResponse:
         require_admin_session(request)
         csrf_token = issue_csrf_token(request)
+
+        from sqlmodel import Session
+
+        with Session(engine) as session:
+            bot = session.get(Bot, bot_id)
+            if not bot:
+                return RedirectResponse(url=with_base("/"), status_code=302)
+
         return templates.TemplateResponse(
             "rag.html",
             {

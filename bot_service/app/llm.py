@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from typing import Dict, Iterable, Optional
 
 import httpx
@@ -13,18 +14,20 @@ from .models import Agent
 
 
 logger = logging.getLogger(__name__)
+_ADDITIONAL_CONTEXT = re.compile(r"<ADDITIONAL_CONTEXT>", re.IGNORECASE)
 
 
 def _format_rag_context(rag_chunks: Iterable[Dict[str, str]]) -> str:
     lines: list[str] = []
-    for idx, chunk in enumerate(rag_chunks, start=1):
+    for chunk in rag_chunks:
         text = chunk.get("text", "").strip()
-        source = chunk.get("file_id", "").strip()
+        source_file = chunk.get("filename", "").strip() or chunk.get("file_id", "").strip() or "unknown"
+        source_version = chunk.get("version", "").strip()
         if not text:
             continue
-        lines.append(f"({idx}) {text}")
-        if source:
-            lines.append(f"Source: {source}")
+        source_label = f"{source_file} (v{source_version})" if source_version else source_file
+        escaped = text.replace("'", "\\'")
+        lines.append(f"Source {source_label} >> '{escaped}'")
     return "\n".join(lines)
 
 
@@ -48,6 +51,31 @@ def _compose_prompt(
     sections: list[str] = []
 
     system_prompt = (agent.prompt_text or "").strip()
+    tag_present = _ADDITIONAL_CONTEXT.search(system_prompt) is not None
+    rag_chunk_count = len([chunk for chunk in rag_context.splitlines() if chunk.strip()]) if rag_context else 0
+    if tag_present:
+        replacement = rag_context if rag_context else "No additional context found."
+        replacement_preview = replacement.replace("\n", " ")[:200]
+        logger.info(
+            "RAG inject for agent %s (%s): tag_present=%s chunks=%s inserted_chars=%s preview=%s",
+            agent.id,
+            agent.name,
+            True,
+            rag_chunk_count,
+            len(replacement),
+            replacement_preview,
+        )
+        system_prompt = _ADDITIONAL_CONTEXT.sub(lambda _match: replacement, system_prompt)
+        rag_context = ""
+    else:
+        logger.info(
+            "RAG inject for agent %s (%s): tag_present=%s chunks=%s inserted_chars=%s",
+            agent.id,
+            agent.name,
+            tag_present,
+            rag_chunk_count,
+            0,
+        )
     if system_prompt:
         sections.append(system_prompt)
 
@@ -79,7 +107,11 @@ def generate_llm_reply(
     # Use agent's model if specified, otherwise fall back to settings default
     model = agent.model or settings.ollama_model
     logger.info(
-        "Generating reply for agent %s (%s) using model %s", agent.id, agent.name, model
+        "Generating reply for agent %s (%s) using model %s (num_ctx=%s)",
+        agent.id,
+        agent.name,
+        model,
+        settings.ollama_num_ctx,
     )
     rag_chunks = list(rag_chunks or [])
     rag_context = _format_rag_context(rag_chunks)
@@ -91,7 +123,9 @@ def generate_llm_reply(
         "stream": False,
         "options": {
             "temperature": max(0.0, min(agent.temperature, 2.0)),
+            "top_p": max(0.0, min(agent.top_p, 1.0)),
             "num_predict": max(agent.max_tokens, 1),
+            "num_ctx": max(settings.ollama_num_ctx, 1),
         },
     }
 

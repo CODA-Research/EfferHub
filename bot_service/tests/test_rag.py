@@ -60,3 +60,39 @@ def test_rag_retrieval(client: TestClient, auth_headers: dict, monkeypatch: pyte
     assert result is not None
     assert "Mattermost bots respond" in captured["message"]
 
+
+def test_select_chunks_drops_weak_and_neighboring_passages() -> None:
+    from app.rag.store import select_chunks
+
+    candidates = [
+        {"score": 0.80, "file_id": "1", "chunk_index": 4, "text": "best"},
+        {"score": 0.78, "file_id": "1", "chunk_index": 5, "text": "neighbor"},
+        {"score": 0.70, "file_id": "1", "chunk_index": 3, "text": "other neighbor"},
+        {"score": 0.66, "file_id": "2", "chunk_index": 0, "text": "other file"},
+        {"score": 0.40, "file_id": "1", "chunk_index": 10, "text": "too weak"},
+    ]
+    selected = select_chunks(candidates, top_k=10, min_score=0.45)
+    assert [item["text"] for item in selected] == ["best", "other file"]
+
+
+def test_rag_query_keeps_newest_text_inside_embedder_budget() -> None:
+    from app.ws_worker import _fit_rag_query
+
+    pieces = ["early question about principles", "short reply", "what did the paper say about legitimacy?"]
+    fitted = _fit_rag_query(pieces, budget=60)
+    assert fitted.endswith("what did the paper say about legitimacy?")
+    assert "early question" not in fitted
+    assert len(fitted) <= 60
+
+
+def test_additional_context_tag_is_replaced_regardless_of_case() -> None:
+    from types import SimpleNamespace
+
+    from app.llm import _compose_prompt
+
+    agent = SimpleNamespace(id=1, name="tester", prompt_text="Use this:\n<additional_context>\nThen answer.")
+    prompt = _compose_prompt(agent, "hello", "Source notes (v1) >> 'a fact'", "", None)
+    assert "<additional_context>" not in prompt.lower()
+    assert "Source notes (v1)" in prompt
+    assert "Relevant context:" not in prompt
+

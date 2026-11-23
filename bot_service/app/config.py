@@ -26,6 +26,17 @@ class Settings(BaseSettings):
 
     rag_enabled: bool = Field(True, env="RAG_ENABLED")
     rag_dir: str = Field("./data/rag", env="RAG_DIR")
+    rag_top_k: int = Field(6, env="RAG_TOP_K")
+    # Cosine floor measured on the local mxbai-embed-large index.
+    # Related passages score about 0.55 and up; unrelated ones stay under 0.40.
+    rag_min_score: float = Field(0.45, env="RAG_MIN_SCORE")
+    rag_chunk_size: int = Field(500, env="RAG_CHUNK_SIZE")
+    rag_chunk_overlap: int = Field(50, env="RAG_CHUNK_OVERLAP")
+    rag_context_history_messages: int = Field(8, env="RAG_CONTEXT_HISTORY_MESSAGES")
+    rag_embedding_model: str = Field("embeddinggemma", env="RAG_EMBEDDING_MODEL")
+    rag_embedding_max_chars: int = Field(4000, env="RAG_EMBEDDING_MAX_CHARS")
+    # Query text sent to the embedder. mxbai-embed-large reads about 512 tokens.
+    rag_query_max_chars: int = Field(1500, env="RAG_QUERY_MAX_CHARS")
 
     session_secret: str = Field(..., env="SESSION_SECRET")
 
@@ -36,6 +47,8 @@ class Settings(BaseSettings):
     ollama_base_url: AnyHttpUrl = Field("http://localhost:11434", env="OLLAMA_BASE_URL")
     ollama_model: str = Field("llama3", env="OLLAMA_MODEL")
     ollama_request_timeout: float = Field(120.0, env="OLLAMA_REQUEST_TIMEOUT")
+    # Shared generation window. Must stay within the smallest chat model's native context.
+    ollama_num_ctx: int = Field(32768, env="OLLAMA_NUM_CTX")
 
     class Config:
         case_sensitive = False

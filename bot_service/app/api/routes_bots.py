@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import logging
+import re
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import List
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from fastapi.responses import JSONResponse
 from sqlmodel import Session, select
+from markitdown import MarkItDown
 
 from .. import schemas
 from ..config import get_settings
@@ -26,6 +29,37 @@ logger = logging.getLogger(__name__)
 
 
 router = APIRouter(prefix="/bots", tags=["bots"])
+
+
+def _safe_file_stem(filename: str) -> str:
+    sanitized = re.sub(r"[^A-Za-z0-9._-]+", "_", filename).strip("._")
+    return sanitized or "document"
+
+
+def _extract_text_with_markitdown(filename: str, content: bytes) -> str:
+    suffix = Path(filename).suffix.lower()
+    if suffix == ".txt":
+        return content.decode("utf-8", errors="ignore")
+
+    with NamedTemporaryFile(delete=True, suffix=suffix) as temp:
+        temp.write(content)
+        temp.flush()
+        converter = MarkItDown()
+        result = converter.convert(temp.name)
+        return (result.text_content or "").strip()
+
+
+def _safe_unlink(path_value: str) -> None:
+    raw = (path_value or "").strip()
+    if not raw or raw in {".", "./"}:
+        return
+    path = Path(raw)
+    if not path.exists():
+        return
+    if path.is_file():
+        path.unlink()
+        return
+    logger.warning("Skipping delete for non-file path: %s", path)
 
 
 @router.get("", response_model=List[schemas.BotRead], dependencies=[Depends(require_admin_session)])
@@ -51,8 +85,12 @@ def create_bot(payload: schemas.BotCreate, session: Session = Depends(get_sessio
         default_channel_id=payload.default_channel_id,
         engage_on_mention=payload.engage_on_mention,
         reply_probability=payload.reply_probability,
+        reply_decay_limit=payload.reply_decay_limit,
         min_gap_seconds=payload.min_gap_seconds,
-        cancel_on_new_message=payload.cancel_on_new_message,
+        cancel_on_new_message=payload.on_new_message == "cancel",
+        on_new_message=payload.on_new_message,
+        reply_in_thread=payload.reply_in_thread,
+        context_scope=payload.context_scope,
         mode=payload.mode,
     )
     session.add(bot)
@@ -69,6 +107,10 @@ def update_bot(bot_id: int, payload: schemas.BotUpdate, session: Session = Depen
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Bot not found")
 
     update_data = payload.dict(exclude_unset=True)
+    if "on_new_message" in update_data and update_data["on_new_message"] is not None:
+        update_data["cancel_on_new_message"] = update_data["on_new_message"] == "cancel"
+    elif "cancel_on_new_message" in update_data and update_data["cancel_on_new_message"] is not None:
+        update_data["on_new_message"] = "cancel" if update_data["cancel_on_new_message"] else "ignore"
     if "mm_token" in update_data:
         bot.mm_token_encrypted = encrypt_token(update_data.pop("mm_token"))
 
@@ -106,42 +148,119 @@ async def upload_rag_file(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="File name missing")
 
     suffix = Path(file.filename).suffix.lower()
-    if suffix not in {".txt"}:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Only .txt files supported")
+    if suffix not in {".txt", ".pdf"}:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Only .txt and .pdf files are supported")
 
     content = await file.read()
-    text = content.decode("utf-8", errors="ignore")
-    chunks = splitter.split_text(text)
+    text = _extract_text_with_markitdown(file.filename, content)
+    if not text.strip():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Could not extract text from file")
 
     settings = get_settings()
-    files_dir = Path(settings.rag_dir) / f"bot_{bot_id}" / "files"
+    chunks = splitter.split_text(
+        text,
+        chunk_size=settings.rag_chunk_size,
+        overlap=settings.rag_chunk_overlap,
+    )
+    if not chunks:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No chunks generated from file")
+
+    files_dir = rag_store.files_dir(bot_id)
     files_dir.mkdir(parents=True, exist_ok=True)
+    processed_dir = rag_store.processed_dir(bot_id)
+
+    version_statement = (
+        select(RagFile)
+        .where(
+            RagFile.bot_id == bot_id,
+            RagFile.filename == file.filename,
+        )
+        .order_by(RagFile.version.desc())
+    )
+    previous = session.exec(version_statement).first()
+    next_version = (previous.version + 1) if previous else 1
 
     rag_record = RagFile(
         bot_id=bot_id,
         filename=file.filename,
         path="",
+        json_path="",
+        version=next_version,
+        embedding_model=settings.rag_embedding_model,
         size_bytes=len(content),
     )
-    session.add(rag_record)
-    session.commit()
-    session.refresh(rag_record)
 
-    target_path = files_dir / f"{rag_record.id}_{file.filename}"
-    target_path.write_bytes(content)
-    rag_record.path = str(target_path)
-    session.add(rag_record)
-    session.commit()
-    session.refresh(rag_record)
+    safe_name = _safe_file_stem(file.filename)
+    target_path = files_dir / f"v{next_version}_{safe_name}"
+    json_name = f"{safe_name}.json" if next_version == 1 else f"{safe_name}.v{next_version}.json"
+    json_path = processed_dir / json_name
 
-    rag_store.add_chunks(bot_id, rag_record.id, chunks)
-    return rag_record
+    try:
+        # Allocate DB id without committing partial state.
+        session.add(rag_record)
+        session.flush()
+
+        embeddings = rag_store.embed_texts(chunks, settings.rag_embedding_model)
+        if len(embeddings) != len(chunks):
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Failed to generate embeddings for all chunks",
+            )
+
+        target_path.write_bytes(content)
+        rag_store.write_processed_json(
+            target_path=json_path,
+            bot_id=bot_id,
+            file_id=rag_record.id,
+            filename=file.filename,
+            version=next_version,
+            embedding_model=settings.rag_embedding_model,
+            original_text=text,
+            chunks=chunks,
+            embeddings=embeddings,
+        )
+
+        rag_record.path = str(target_path)
+        rag_record.json_path = str(json_path)
+        session.add(rag_record)
+        session.commit()
+        session.refresh(rag_record)
+        return rag_record
+    except HTTPException:
+        session.rollback()
+        _safe_unlink(str(target_path))
+        _safe_unlink(str(json_path))
+        raise
+    except Exception as exc:
+        session.rollback()
+        _safe_unlink(str(target_path))
+        _safe_unlink(str(json_path))
+        logger.exception("Failed to process RAG upload for bot %s", bot_id)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to process RAG upload: {str(exc)}",
+        )
 
 
 @router.get("/{bot_id}/rag", response_model=List[schemas.RagFileRead], dependencies=[Depends(require_admin_session)])
-def list_rag_files(bot_id: int, session: Session = Depends(get_session)) -> List[RagFile]:
-    statement = select(RagFile).where(RagFile.bot_id == bot_id).order_by(RagFile.created_at)
-    return list(session.exec(statement))
+def list_rag_files(bot_id: int, session: Session = Depends(get_session)) -> List[schemas.RagFileRead]:
+    statement = select(RagFile).where(RagFile.bot_id == bot_id).order_by(RagFile.created_at.desc())
+    files = list(session.exec(statement))
+
+    response: List[schemas.RagFileRead] = []
+    for item in files:
+        response.append(
+            schemas.RagFileRead(
+                id=item.id,
+                bot_id=item.bot_id,
+                filename=item.filename,
+                version=item.version,
+                embedding_model=item.embedding_model,
+                size_bytes=item.size_bytes,
+                created_at=item.created_at,
+            )
+        )
+    return response
 
 
 @router.delete("/{bot_id}/rag/{file_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(require_admin_and_csrf)])
@@ -150,10 +269,8 @@ def delete_rag_file(bot_id: int, file_id: int, session: Session = Depends(get_se
     if not rag_file or rag_file.bot_id != bot_id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="RAG file not found")
 
-    path = Path(rag_file.path)
-    if path.exists():
-        path.unlink()
-    rag_store.delete_file(bot_id, file_id)
+    _safe_unlink(rag_file.path)
+    _safe_unlink(rag_file.json_path)
     session.delete(rag_file)
     session.commit()
 
