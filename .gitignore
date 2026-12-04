@@ -11,7 +11,7 @@
 .env.local
 .env.test.local
 .env.production.local
-
+Debug_env/*
 data/
 
 __pycache__/
