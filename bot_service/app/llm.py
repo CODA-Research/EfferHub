@@ -15,6 +15,19 @@ from .models import Agent
 
 logger = logging.getLogger(__name__)
 _ADDITIONAL_CONTEXT = re.compile(r"<ADDITIONAL_CONTEXT>", re.IGNORECASE)
+_THINK_BLOCK = re.compile(r"<think>.*?</think>", re.IGNORECASE | re.DOTALL)
+
+
+def strip_think_blocks(text: str) -> str:
+    """Remove Qwen-style thinking blocks, including empty ones, from model output."""
+    if not text:
+        return ""
+    cleaned = _THINK_BLOCK.sub("", text)
+    return cleaned.strip()
+
+
+def _agent_disables_thinking(agent: Agent) -> bool:
+    return bool(getattr(agent, "disable_thinking", False))
 
 
 def _format_rag_context(rag_chunks: Iterable[Dict[str, str]]) -> str:
@@ -117,7 +130,7 @@ def generate_llm_reply(
     rag_context = _format_rag_context(rag_chunks)
     prompt = _compose_prompt(agent, user_message, rag_context, conversation_history or "", agent_outputs)
 
-    payload = {
+    payload: Dict[str, object] = {
         "model": model,
         "prompt": prompt,
         "stream": False,
@@ -128,6 +141,9 @@ def generate_llm_reply(
             "num_ctx": max(settings.ollama_num_ctx, 1),
         },
     }
+    # Per-agent dashboard flag: send think=false to Ollama when set.
+    if _agent_disables_thinking(agent):
+        payload["think"] = False
 
     base_url = str(settings.ollama_base_url).rstrip("/")
 
@@ -147,11 +163,9 @@ def generate_llm_reply(
         logger.exception("Invalid JSON payload received from Ollama for agent %s", agent.id)
         return None
 
-    text = (data.get("response") or "").strip()
+    text = strip_think_blocks((data.get("response") or "").strip())
     if not text:
         logger.warning("Empty response from Ollama for agent %s", agent.id)
         return None
 
     return text
-
-

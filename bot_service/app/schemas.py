@@ -63,6 +63,7 @@ class AgentBase(BaseModel):
     top_p: float = Field(default=0.9, ge=0.0, le=1.0)
     max_tokens: int = Field(default=2048, ge=16, le=32768)
     model: Optional[str] = None
+    disable_thinking: bool = False
     order_index: Optional[int] = None
 
 
@@ -79,6 +80,7 @@ class AgentUpdate(BaseModel):
     top_p: Optional[float] = Field(default=None, ge=0.0, le=1.0)
     max_tokens: Optional[int] = Field(default=None, ge=16, le=32768)
     model: Optional[str] = None
+    disable_thinking: Optional[bool] = None
     order_index: Optional[int] = None
 
 

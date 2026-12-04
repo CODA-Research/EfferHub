@@ -69,6 +69,7 @@ class Agent(SQLModel, table=True):
     top_p: float = Field(default=0.9, ge=0.0, le=1.0)
     max_tokens: int = Field(default=2048, ge=16, le=32768)
     model: Optional[str] = Field(default=None, max_length=128)
+    disable_thinking: bool = Field(default=False)
     order_index: int = Field(default=0, sa_column=Column(Integer, nullable=False))
 
     created_at: datetime = Field(

@@ -84,6 +84,7 @@ def create_agent(bot_id: int, payload: schemas.AgentCreate, session: Session = D
         top_p=payload.top_p,
         max_tokens=payload.max_tokens,
         model=payload.model,
+        disable_thinking=payload.disable_thinking,
         order_index=order_index,
     )
 

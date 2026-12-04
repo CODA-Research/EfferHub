@@ -491,6 +491,7 @@ window.AgentManager = (botId, csrfToken, basePath = normalizedBasePath) => ({
     top_p: 0.9,
     max_tokens: 2048,
     model: "",
+    disable_thinking: false,
     order_index: null,
   },
 
@@ -567,6 +568,7 @@ window.AgentManager = (botId, csrfToken, basePath = normalizedBasePath) => ({
       top_p: agent.top_p ?? 0.9,
       max_tokens: agent.max_tokens ?? 2048,
       model: agent.model || "",
+      disable_thinking: Boolean(agent.disable_thinking),
       order_index: agent.order_index,
     };
     this.error = null;
@@ -586,6 +588,7 @@ window.AgentManager = (botId, csrfToken, basePath = normalizedBasePath) => ({
       top_p: 0.9,
       max_tokens: 2048,
       model: "",
+      disable_thinking: false,
       order_index: null,
     };
     this.error = null;
@@ -606,6 +609,7 @@ window.AgentManager = (botId, csrfToken, basePath = normalizedBasePath) => ({
         top_p: this.newAgent.top_p ?? 0.9,
         max_tokens: this.newAgent.max_tokens ?? 2048,
         model: this.newAgent.model || null,
+        disable_thinking: Boolean(this.newAgent.disable_thinking),
         order_index: this.newAgent.order_index !== null ? this.newAgent.order_index : undefined,
       };
       const agent = await this.apiFetch(`/bots/${botId}/agents`, {
@@ -623,6 +627,7 @@ window.AgentManager = (botId, csrfToken, basePath = normalizedBasePath) => ({
         top_p: 0.9,
         max_tokens: 2048,
         model: "",
+        disable_thinking: false,
         order_index: null,
       };
     } catch (error) {
@@ -643,6 +648,7 @@ window.AgentManager = (botId, csrfToken, basePath = normalizedBasePath) => ({
         top_p: this.newAgent.top_p ?? 0.9,
         max_tokens: this.newAgent.max_tokens,
         model: this.newAgent.model || null,
+        disable_thinking: Boolean(this.newAgent.disable_thinking),
         order_index: this.newAgent.order_index,
       };
       const agent = await this.apiFetch(`/agents/${this.editingAgent}`, {

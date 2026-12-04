@@ -6,7 +6,7 @@
     <title>Agents</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" />
     <link rel="stylesheet" href="{{ static_path }}/styles.css" />
-    <script defer src="{{ static_path }}/manage.js?v=top-p"></script>
+    <script defer src="{{ static_path }}/manage.js?v=disable-thinking"></script>
     <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
   </head>
   <body>
@@ -42,6 +42,7 @@
                       <th>Role</th>
                       <th>Model</th>
                       <th>Tools</th>
+                      <th>Thinking</th>
                       <th>Order</th>
                       <th>Actions</th>
                     </tr>
@@ -53,6 +54,10 @@
                         <td><span class="badge bg-primary" x-text="agent.role"></span></td>
                         <td><span class="badge bg-secondary" x-text="agent.model || 'default'"></span></td>
                         <td><span class="badge bg-secondary" x-text="agent.tools_enabled && agent.tools_enabled.length > 0 ? agent.tools_enabled.join(', ') : 'none'"></span></td>
+                        <td>
+                          <span class="badge" :class="agent.disable_thinking ? 'bg-warning text-dark' : 'bg-success'"
+                                x-text="agent.disable_thinking ? 'off' : 'on'"></span>
+                        </td>
                         <td><span class="badge bg-info text-dark" x-text="agent.order_index"></span></td>
                         <td>
                           <button class="btn btn-sm btn-outline-primary me-1" @click.prevent="editAgent(agent)">Edit</button>
@@ -124,6 +129,11 @@
                   <label class="form-label">Max Tokens</label>
                   <input type="number" min="16" max="32768" value="2048" class="form-control bg-dark text-light border-secondary" x-model.number="newAgent.max_tokens" />
                   <small class="form-text text-muted">Default: 2048. Maximum: 32768, the shared context window.</small>
+                </div>
+                <div class="mb-3 form-check">
+                  <input type="checkbox" class="form-check-input" id="disable-thinking" x-model="newAgent.disable_thinking" />
+                  <label class="form-check-label" for="disable-thinking">Disable thinking</label>
+                  <small class="form-text text-muted d-block">When checked, Ollama requests send <code>think: false</code> for this agent.</small>
                 </div>
                 <div class="mb-3">
                   <label class="form-label">Order Index</label>

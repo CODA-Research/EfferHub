@@ -63,6 +63,7 @@ def init_db() -> None:
     SQLModel.metadata.create_all(engine)
     _migrate_add_agent_model_column()
     _migrate_add_agent_top_p_column()
+    _migrate_add_agent_disable_thinking_column()
     _migrate_add_bot_cancel_on_new_message_column()
     _migrate_add_bot_paused_column()
     _migrate_add_bot_reply_in_thread_column()
@@ -144,6 +145,32 @@ def _migrate_add_agent_top_p_column() -> None:
             logger.info("Added 'top_p' column to agent table")
     except Exception as e:
         logger.warning("Failed to add 'top_p' column to agent table: %s", e)
+
+
+def _migrate_add_agent_disable_thinking_column() -> None:
+    """Add the 'disable_thinking' column to the agent table if it doesn't exist."""
+    db_url = _build_engine_url()
+    if not db_url.startswith("sqlite"):
+        logger.warning(
+            "Migration for 'disable_thinking' column only supports SQLite. "
+            "Please add the column manually for other databases."
+        )
+        return
+
+    try:
+        with engine.connect() as conn:
+            result = conn.execute(text("SELECT name FROM sqlite_master WHERE type='table' AND name='agent'"))
+            if not result.fetchone():
+                return
+            result = conn.execute(text("PRAGMA table_info(agent)"))
+            columns = [row[1] for row in result.fetchall()]
+            if "disable_thinking" in columns:
+                return
+            conn.execute(text("ALTER TABLE agent ADD COLUMN disable_thinking BOOLEAN DEFAULT 0"))
+            conn.commit()
+            logger.info("Added 'disable_thinking' column to agent table")
+    except Exception as e:
+        logger.warning("Failed to add 'disable_thinking' column to agent table: %s", e)
 
 
 def _migrate_add_bot_cancel_on_new_message_column() -> None:
