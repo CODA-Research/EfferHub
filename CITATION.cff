@@ -1,0 +1,46 @@
+cff-version: 1.2.0
+message: If you use this software, please cite it using the metadata from this file.
+title: Efferhub
+type: software
+authors:
+  - family-names: Skenderi
+    given-names: Erjon
+    affiliation: University of Helsinki
+    orcid: https://orcid.org/0000-0002-5728-3959
+license: Apache-2.0
+repository-code: https://github.com/CODA-Research/EfferHub
+url: https://efferhub.com
+version: 0.1.0
+# Planned date of the first public release. Change this if the release is tagged on another day.
+date-released: 2026-12-21
+keywords:
+  - conversational agents
+  - group chat
+  - research software
+  - local language models
+abstract: >-
+  Efferhub (Effervesce Hub) is a self-hosted research platform. People and bots
+  share an unmodified Mattermost Team Edition server. A Python service decides
+  when each bot speaks and calls local models through Ollama. Messages stay in
+  Mattermost and every agent output is stored beside the service. The software
+  grew out of Effervesce. Development was supported by the Research Council of
+  Finland project GET:ORG (decision numbers 362718, 362719, and 362720,
+  https://www.getorg.fi).
+references:
+  - type: conference-paper
+    title: "Team Conversational AI: Introducing Effervesce"
+    authors:
+      - family-names: Skenderi
+        given-names: Erjon
+      - family-names: Laaksonen
+        given-names: Salla-Maaria
+      - family-names: Huhtamäki
+        given-names: Jukka
+    year: 2025
+    collection-title: Proceedings of the 5th International Conference on Natural Language Processing for Digital Humanities
+    start: 502
+    end: 513
+    publisher:
+      name: Association for Computational Linguistics
+    doi: 10.18653/v1/2025.nlp4dh-1.43
+    url: https://aclanthology.org/2025.nlp4dh-1.43/
