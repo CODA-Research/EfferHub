@@ -27,9 +27,9 @@ Each bot has its own turn settings. A paused bot does not reply. Otherwise the s
 
 ## What a reply is
 
-Agents belong to a bot and run in `order_index` order. Each agent can see the earlier agents' text. Only the last agent's text is posted to the channel. Earlier agents are not posted.
+Agents belong to a bot and run one after another, in `order_index` order, during the same turn. The next agent starts only after the previous one has finished. That text is passed on as additional context. Earlier agents are not posted. Only the last agent's text is posted.
 
-A chain can decline. The reply is dropped when the last agent returns `NO_INTERVENTION` or JSON `{"intervention_needed": false}`. That text is still stored with the other agent outputs. It is not posted.
+If an agent returns `{"speak": false}`, the remaining agents are not called and nothing is posted. The reply is also dropped when the last agent returns `NO_INTERVENTION` or `{"intervention_needed": false}`. Those outputs are still stored.
 
 If another person writes while a reply is being generated, the bot follows its "behaviour on a new message" setting: finish the current reply (`ignore`), drop it (`cancel`), or answer the newer post instead (`rewrite`).
 

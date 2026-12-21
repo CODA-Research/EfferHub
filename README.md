@@ -58,7 +58,7 @@ Each bot has these settings:
 | Context scope | `thread` or `channel`: which posts the model sees. |
 | Paused | Stay connected and do not reply. |
 
-Agents run in order. Earlier agents are not posted. The last agent's text is the reply. A chain can abstain with `NO_INTERVENTION` or `{"intervention_needed": false}`.
+Agents run one after another in the same turn. The next one waits for the previous one to finish. Earlier agents are not posted. The last agent's text is the reply. `{"speak": false}` stops the chain. `NO_INTERVENTION` or `{"intervention_needed": false}` from the last agent also drops the reply.
 
 Two chat commands work only when the bot is explicitly mentioned and has a single agent. Bots with more than one agent ignore them.
 

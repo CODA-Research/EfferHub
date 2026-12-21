@@ -56,7 +56,7 @@ From the bot page, open **Manage Agents** and **Create Agent**. Agents run from 
 | Disable thinking | Sends `think: false` for this agent. |
 | Order Index | Leave empty to take the next number. |
 
-`examples/agents/effervesce-1.0.json` is one agent. `examples/agents/turn-taking.json` is two: a turn-taking agent, then a reply-writing agent. Only the second agent's text is posted. Copy each agent's fields into the form. Both files use `qwen3:1.7b`. Leave the model empty to follow `OLLAMA_MODEL` instead.
+`examples/agents/effervesce-1.0.json` is one agent. `examples/agents/turn-taking.json` is two. The turn-taking agent runs first and returns `{"speak": true or false}`. The reply-writing agent runs only after that, and only when `speak` is true. Its text is the message that gets posted. Copy each agent's fields into the form. Both files use `qwen3:1.7b`. Leave the model empty to follow `OLLAMA_MODEL` instead.
 
 A chain can decline to post. If the last agent returns `NO_INTERVENTION` or `{"intervention_needed": false}`, Efferhub stores the text and does not post it.
 

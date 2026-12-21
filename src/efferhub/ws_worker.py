@@ -599,12 +599,9 @@ def _normalize_message(text: str) -> str:
     return " ".join((text or "").casefold().split()).strip("`\"'")
 
 
-def _is_abstain(text: str) -> bool:
-    """A chain can decline to post. That token is not a channel message."""
-    compact = (text or "").strip()
-    if _normalize_message(compact) in _ABSTAIN_REPLIES:
-        return True
-    candidate = compact
+def _json_object(text: str) -> Optional[dict]:
+    """Parse a JSON object, including one wrapped in a markdown fence."""
+    candidate = (text or "").strip()
     if candidate.startswith("```"):
         lines = candidate.splitlines()
         if lines and lines[0].startswith("```"):
@@ -615,8 +612,27 @@ def _is_abstain(text: str) -> bool:
     try:
         payload = json.loads(candidate)
     except json.JSONDecodeError:
+        return None
+    return payload if isinstance(payload, dict) else None
+
+
+def _turn_says_silent(text: str) -> bool:
+    """True when a turn-taking agent returned {"speak": false}."""
+    payload = _json_object(text)
+    return bool(payload) and payload.get("speak") is False
+
+
+def _is_abstain(text: str) -> bool:
+    """A chain can decline to post. That token is not a channel message."""
+    compact = (text or "").strip()
+    if _normalize_message(compact) in _ABSTAIN_REPLIES:
+        return True
+    payload = _json_object(compact)
+    if not payload:
         return False
-    return isinstance(payload, dict) and payload.get("intervention_needed") is False
+    if payload.get("intervention_needed") is False:
+        return True
+    return payload.get("speak") is False
 
 
 def repeats_own_previous_message(posts: List[Dict[str, Any]], bot_user_id: Optional[str], reply_text: str) -> bool:
@@ -1493,8 +1509,10 @@ def _generate_and_post_reply(
         )
         logger.debug("Original message: %s", original_message[:200])
 
+        turn_silent = False
         try:
             while True:
+                turn_silent = False
                 (
                     conversation_history,
                     rag_query_text,
@@ -1631,6 +1649,9 @@ def _generate_and_post_reply(
                                 trigger_post_id=trigger_post_id,
                             )
                         )
+                        if _turn_says_silent(llm_body):
+                            turn_silent = True
+                            break
                     else:
                         record = {
                             "agent_id": agent.id,
@@ -1729,6 +1750,22 @@ def _generate_and_post_reply(
             len(agent_outputs),
         )
         last_output = agent_output_logs[-1] if agent_output_logs else None
+        if turn_silent:
+            logger.info(
+                "Bot %s turn-taking agent said not to speak",
+                bot_id,
+                extra={
+                    "bot_id": bot_id,
+                    "trigger_post_id": trigger_post_id,
+                    "channel_id": channel_id,
+                    "thread_root_id": thread_root_id,
+                    "outcome": "NO_INTERVENTION",
+                    "agent_outputs": agent_output_records,
+                    "timestamp": _utc_now_iso(),
+                },
+            )
+            remember_answered_posts(bot_id, covered_post_ids)
+            return None
         writer_spoke = bool(final_agent and last_output and last_output.agent_id == final_agent.id)
         if writer_spoke and agent_outputs:
             reply_source = agent_outputs[-1]

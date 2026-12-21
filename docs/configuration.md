@@ -33,7 +33,7 @@ Retrieval runs when an agent prompt contains `<ADDITIONAL_CONTEXT>`. Uploaded do
 | Context scope | `context_scope` | `thread` | `thread` sends the thread. `channel` sends recent channel posts. |
 | Paused | `paused` | off | The bot stays connected and does not reply. |
 
-Agents run in `order_index` order. Earlier agents do not post. The last agent's text is the candidate reply. A chain can abstain with `NO_INTERVENTION` or `{"intervention_needed": false}`. The abstaining text is stored and is not posted.
+Agents run one after another in `order_index` order. The next agent starts only after the previous one has finished, and receives that text as additional context. Earlier agents do not post. The last agent's text is the candidate reply. Nothing is posted when an agent returns `{"speak": false}`, or when the last agent returns `NO_INTERVENTION` or `{"intervention_needed": false}`. The abstaining text is stored.
 
 ### Chat commands
 

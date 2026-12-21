@@ -90,6 +90,8 @@ def test_abstention_detection() -> None:
 
     assert _is_abstain("NO_INTERVENTION")
     assert _is_abstain('{"intervention_needed": false}')
+    assert _is_abstain('{"speak": false, "why": "people are talking"}')
+    assert not _is_abstain('{"speak": true, "why": "someone asked"}')
     assert not _is_abstain("I think we should continue.")
 
 
