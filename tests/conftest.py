@@ -19,6 +19,7 @@ def configure_env(tmp_path_factory: pytest.TempPathFactory) -> Generator[None, N
     os.environ["MATTERMOST_URL"] = "https://example.org"
     os.environ["MATTERMOST_SCHEME"] = "https"
     os.environ["MATTERMOST_PORT"] = "443"
+    os.environ["EFFERHUB_DATA_DIR"] = str(tmp_dir)
     os.environ["DB_URL"] = f"sqlite:///{db_path}"
     os.environ["DASHBOARD_PASSWORD"] = "secret"
     os.environ["FERNET_KEY"] = Fernet.generate_key().decode()

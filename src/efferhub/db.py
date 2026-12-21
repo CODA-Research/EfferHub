@@ -39,10 +39,11 @@ def _normalize_db_url(url: str) -> str:
         return url
 
     if path_part.startswith("/"):
+        Path(path_part).parent.mkdir(parents=True, exist_ok=True)
         return url
 
-    base_dir = Path(__file__).resolve().parent.parent
-    resolved = (base_dir / path_part).resolve()
+    resolved = (Path.cwd() / path_part).resolve()
+    resolved.parent.mkdir(parents=True, exist_ok=True)
     return f"sqlite:///{resolved}"
 
 

@@ -1,11 +1,12 @@
-"""Application configuration handling for the Mattermost multi-bot service."""
+"""Application configuration handling for the Efferhub service."""
 
 from __future__ import annotations
 
 from functools import lru_cache
+from pathlib import Path
 
 from cryptography.fernet import Fernet
-from pydantic import Field, AnyHttpUrl, field_validator
+from pydantic import Field, AnyHttpUrl, field_validator, model_validator
 from pydantic_settings import BaseSettings
 
 
@@ -16,14 +17,15 @@ class Settings(BaseSettings):
     mattermost_scheme: str = Field("https", env="MATTERMOST_SCHEME")
     mattermost_port: int = Field(443, env="MATTERMOST_PORT")
 
-    db_url: str = Field("sqlite:///./bot.db", env="DB_URL")
+    data_dir: str = Field("./data", env="EFFERHUB_DATA_DIR")
+    db_url: str = Field("", env="DB_URL")
     dashboard_password: str = Field(..., env="DASHBOARD_PASSWORD")
     fernet_key: str = Field(..., env="FERNET_KEY")
 
     log_level: str = Field("INFO", env="LOG_LEVEL")
 
     rag_enabled: bool = Field(True, env="RAG_ENABLED")
-    rag_dir: str = Field("./data/rag", env="RAG_DIR")
+    rag_dir: str = Field("", env="RAG_DIR")
     rag_top_k: int = Field(6, env="RAG_TOP_K")
     # Cosine floor measured on the local mxbai-embed-large index.
     # Related passages score about 0.55 and up; unrelated ones stay under 0.40.
@@ -38,18 +40,27 @@ class Settings(BaseSettings):
 
     session_secret: str = Field(..., env="SESSION_SECRET")
 
-    metrics_namespace: str = Field("bot_service", env="METRICS_NAMESPACE")
+    metrics_namespace: str = Field("efferhub", env="METRICS_NAMESPACE")
 
     dashboard_base_path: str = Field("/dashboard", env="DASHBOARD_BASE_PATH")
 
     ollama_base_url: AnyHttpUrl = Field("http://localhost:11434", env="OLLAMA_BASE_URL")
-    ollama_model: str = Field("llama3", env="OLLAMA_MODEL")
+    ollama_model: str = Field("qwen3:1.7b", env="OLLAMA_MODEL")
     ollama_request_timeout: float = Field(120.0, env="OLLAMA_REQUEST_TIMEOUT")
     # Shared generation window. Must stay within the smallest chat model's native context.
     ollama_num_ctx: int = Field(32768, env="OLLAMA_NUM_CTX")
 
     class Config:
         case_sensitive = False
+
+    @model_validator(mode="after")
+    def _default_data_paths(self) -> "Settings":
+        data = Path(self.data_dir)
+        if not self.db_url:
+            self.db_url = f"sqlite:///{(data / 'efferhub.db').as_posix()}"
+        if not self.rag_dir:
+            self.rag_dir = str(data / "rag")
+        return self
 
     @field_validator("mattermost_scheme")
     @classmethod
@@ -101,5 +112,3 @@ def get_settings() -> Settings:
     """Return cached settings instance."""
 
     return Settings()
-
-
