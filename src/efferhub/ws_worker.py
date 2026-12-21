@@ -1417,6 +1417,7 @@ def process_message(
                 author_user_id=author_user_id,
                 policy=policy,
                 settings=settings,
+                is_direct_message=is_direct_message,
             )
     finally:
         end_thread_turn(bot_id, activity_key)
@@ -1436,6 +1437,7 @@ def _generate_and_post_reply(
     policy: TurnPolicy,
     settings: Any,
     author_user_id: Optional[str] = None,
+    is_direct_message: bool = False,
 ) -> Optional[Dict[str, Any]]:
         # Keep typing indicator alive while generating response.
         typing_stop = threading.Event()
