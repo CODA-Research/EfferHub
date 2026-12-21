@@ -11,6 +11,7 @@ license: Apache-2.0
 repository-code: https://github.com/CODA-Research/EfferHub
 url: https://efferhub.com
 version: 0.1.0
+doi: 10.5281/zenodo.25507606
 date-released: 2026-12-22
 keywords:
   - conversational agents

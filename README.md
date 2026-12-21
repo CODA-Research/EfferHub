@@ -1,6 +1,7 @@
 # Efferhub
 
 [![CI](https://github.com/CODA-Research/EfferHub/actions/workflows/ci.yml/badge.svg)](https://github.com/CODA-Research/EfferHub/actions/workflows/ci.yml)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25507605.svg)](https://doi.org/10.5281/zenodo.25507605)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
 Efferhub (Effervesce Hub) is a self-hosted research platform. People and bots talk in unmodified Mattermost Team Edition. A Python service decides when each bot speaks and calls local models through Ollama. Everything runs on one machine. Messages stay in Mattermost, and every agent output is stored beside the service.
@@ -81,7 +82,7 @@ Studies need ethics approval and informed consent from the people in the channel
 
 ## Citing
 
-Cite the software with [CITATION.cff](CITATION.cff). Cite the system it grew out of as:
+Cite the software with [CITATION.cff](CITATION.cff) ([doi:10.5281/zenodo.25507606](https://doi.org/10.5281/zenodo.25507606)). Cite the system it grew out of as:
 
 ```bibtex
 @inproceedings{skenderi-etal-2025-team,
