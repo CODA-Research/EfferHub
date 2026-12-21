@@ -33,7 +33,7 @@ def test_rag_retrieval(client: TestClient, auth_headers: dict, monkeypatch: pyte
     agent_payload = {
         "name": "Researcher",
         "role": "assistant",
-        "prompt_text": "Use retrieved knowledge",
+        "prompt_text": "Use retrieved knowledge:\n<ADDITIONAL_CONTEXT>",
         "tools_enabled": ["rag"],
         "temperature": 0.2,
         "max_tokens": 256,

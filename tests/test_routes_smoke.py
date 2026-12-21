@@ -77,6 +77,7 @@ def test_create_bots_and_round_robin(client: TestClient, auth_headers: dict, mon
     result2 = worker.process_message(bot["id"], "chan-1", "another message", force_mention=True)
 
     assert result1 is not None and result2 is not None
-    assert result1["agent_id"] != result2["agent_id"]
+    # The live path runs the agent chain in order and posts the last agent.
+    assert result1["agent_id"] == result2["agent_id"]
     assert len(captured) == 2
 

@@ -12,6 +12,17 @@ def setup_function() -> None:
     _timestamp_storage.clear()
 
 
+def test_mention_override_requires_a_mention_when_enabled() -> None:
+    assert TurnPolicy.mention_ok(True, True) is True
+    assert TurnPolicy.mention_ok(True, False) is False
+    assert TurnPolicy.mention_ok(False, False) is True
+
+
+def test_probability_zero_and_full() -> None:
+    assert TurnPolicy.probability_ok(0) is False
+    assert TurnPolicy.probability_ok(100) is True
+
+
 def test_probability_distribution():
     random.seed(42)
     policy = TurnPolicy()
@@ -29,6 +40,11 @@ def test_reply_chance_decays_toward_the_thread_limit():
     assert policy.decayed_probability(22, 9, 10) == 2
     assert policy.decayed_probability(22, 10, 10) == 0
     assert policy.decayed_probability(22, 14, 10) == 0
+
+
+def test_decay_to_zero_stops_replies() -> None:
+    assert TurnPolicy.decayed_probability(70, 35, 35) == 0
+    assert TurnPolicy.probability_ok(0) is False
 
 
 def test_min_gap_enforcement():

@@ -38,6 +38,35 @@ def configure_env(tmp_path_factory: pytest.TempPathFactory) -> Generator[None, N
     get_settings.cache_clear()  # type: ignore[attr-defined]
 
 
+@pytest.fixture(autouse=True)
+def offline_services(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep tests offline: no Ollama, Mattermost, or model downloads."""
+
+    def fake_llm(agent, user_message, rag_chunks=None, conversation_history=None, agent_outputs=None):
+        chunks = list(rag_chunks or [])
+        extra = " ".join(str(chunk.get("text", "")) for chunk in chunks)
+        return f"mock reply {extra}".strip()
+
+    def fake_embed(texts, model_name, allow_partial=False):
+        return [[0.1, 0.2, 0.3] for _ in texts]
+
+    monkeypatch.setattr("efferhub.main._load_ollama_models", lambda: None)
+    monkeypatch.setattr("efferhub.ws_worker.generate_llm_reply", fake_llm)
+    monkeypatch.setattr("efferhub.rag.store.embed_texts", fake_embed)
+    monkeypatch.setattr("efferhub.rag.store.ensure_embedding_model_available", lambda model_name: model_name)
+    monkeypatch.setattr("efferhub.rag.store._list_ollama_models", lambda: ["mxbai-embed-large"])
+    monkeypatch.setattr("efferhub.ws_worker.fetch_thread_messages", lambda *args, **kwargs: [])
+    monkeypatch.setattr("efferhub.ws_worker.fetch_recent_channel_posts", lambda *args, **kwargs: [])
+    monkeypatch.setattr("efferhub.ws_worker.publish_typing_indicator", lambda *args, **kwargs: None)
+    monkeypatch.setattr("efferhub.posts.fetch_thread_messages", lambda *args, **kwargs: [])
+    monkeypatch.setattr("efferhub.posts.fetch_recent_channel_posts", lambda *args, **kwargs: [])
+    monkeypatch.setattr("efferhub.posts.publish_typing_indicator", lambda *args, **kwargs: None)
+    monkeypatch.setattr("efferhub.runtime.ensure_ws_listener", lambda bot_id: None)
+    monkeypatch.setattr("efferhub.api.routes_bots.ensure_ws_listener", lambda bot_id: None)
+    monkeypatch.setattr("efferhub.api.routes_agents.ensure_ws_listener", lambda bot_id: None)
+    monkeypatch.setattr("efferhub.main.ensure_ws_listener", lambda bot_id: None)
+
+
 @pytest.fixture()
 def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
     from efferhub import runtime
