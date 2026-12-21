@@ -85,6 +85,7 @@ case "$OLLAMA_URL" in
     ;;
 esac
 
+set_env COMPOSE_PROFILES "$PROFILES"
 export COMPOSE_PROFILES="$PROFILES"
 
 docker compose up -d --build --wait postgres mattermost efferhub

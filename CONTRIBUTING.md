@@ -11,7 +11,7 @@ pip install -e ".[dev]"
 cp .env.example .env
 ```
 
-Fill `DASHBOARD_PASSWORD`, `SESSION_SECRET`, and `FERNET_KEY` before `efferhub serve`. Do not commit `.env`.
+Fill `MATTERMOST_URL`, `DASHBOARD_PASSWORD`, `SESSION_SECRET`, and `FERNET_KEY` in `.env`. The service reads that file. Do not commit it.
 
 Python 3.11 or newer is required.
 

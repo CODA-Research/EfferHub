@@ -49,8 +49,8 @@ _inflight_post_ids: Dict[int, Set[str]] = {}
 _inflight_lock = threading.Lock()
 # Cross-bot visibility for the same process: who is generating on a thread.
 # Single-agent bots wait until multi-agent evaluators have no pending/active work
-# on that thread (so Facilion can post first), and only one single-agent bot may
-# generate on a thread at a time so they do not pile on after one evaluator job.
+# on that thread, and only one single-agent bot may generate on a thread at a
+# time so they do not pile on after one evaluator job.
 _thread_turn_lock = threading.Lock()
 _thread_turn_cv = threading.Condition(_thread_turn_lock)
 _thread_turns: Dict[str, Dict[int, int]] = {}  # activity_key -> {bot_id: agent_count}

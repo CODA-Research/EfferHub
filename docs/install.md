@@ -62,7 +62,7 @@ Docker Desktop on macOS and Windows can reach a host process that listens on `12
 Set `COMPOSE_PROFILES` in `.env`.
 
 - `gpu` starts Ollama with `--gpus all`. The NVIDIA Container Toolkit must be installed. Do not set this together with an external `OLLAMA_URL`.
-- `https` starts Caddy (`caddy:2.11.9`) on ports 80 and 443. Set `EFFERHUB_DOMAIN` to the public name, and set `MM_SITEURL` to `https://that-name`. Caddy obtains a certificate from Let's Encrypt. Mattermost stays on port 8065 and the dashboard stays on `127.0.0.1:8000`.
+- `https` starts Caddy (`caddy:2.11.9`) on ports 80 and 443. Set `EFFERHUB_DOMAIN` to the public name, and set `MM_SITEURL` to `https://that-name`. Caddy obtains a certificate from Let's Encrypt. Also set `MATTERMOST_PUBLISH=127.0.0.1:8065` so Mattermost's own port is not reachable from other machines. The dashboard stays on `127.0.0.1:8000`.
 
 ## Add a model
 
@@ -97,14 +97,22 @@ Restore by extracting each archive into a new volume, then start the stack again
 
 ## Upgrade
 
-Change the pinned tags in `compose.yaml`, then:
+Take a backup first. Read the Mattermost upgrade notes before moving the Mattermost tag across a major version.
+
+The installer writes the Ollama and https profiles it used into `COMPOSE_PROFILES` in `.env`. Running it again uses that file and starts the same services, including the bundled Ollama:
+
+```bash
+./scripts/install.sh
+```
+
+To upgrade the images by hand after changing the pinned tags in `compose.yaml`:
 
 ```bash
 docker compose pull
 docker compose up -d --build
 ```
 
-Take a backup first. Read the Mattermost upgrade notes before moving the Mattermost tag across a major version.
+`docker compose` reads `COMPOSE_PROFILES` from `.env`. If that variable is empty, the bundled Ollama container is not started.
 
 ## Uninstall
 

@@ -11,8 +11,7 @@ license: Apache-2.0
 repository-code: https://github.com/CODA-Research/EfferHub
 url: https://efferhub.com
 version: 0.1.0
-# Planned date of the first public release. Change this if the release is tagged on another day.
-date-released: 2026-12-21
+date-released: 2026-12-22
 keywords:
   - conversational agents
   - group chat

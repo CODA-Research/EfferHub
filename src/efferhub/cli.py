@@ -18,7 +18,9 @@ def main(argv: list[str] | None = None) -> None:
 
 def serve() -> None:
     import uvicorn
+    from dotenv import load_dotenv
 
+    load_dotenv()
     host = os.environ.get("EFFERHUB_HOST", "127.0.0.1")
     port = int(os.environ.get("EFFERHUB_PORT", "8000"))
     uvicorn.run("efferhub.main:app", host=host, port=port)

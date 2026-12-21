@@ -30,7 +30,7 @@ You get Mattermost at http://localhost:8065, the dashboard at http://127.0.0.1:8
 Python 3.11 or newer, Ollama, and Mattermost Team Edition:
 
 ```bash
-pip install efferhub
+pip install git+https://github.com/CODA-Research/EfferHub.git
 cp .env.example .env
 efferhub serve
 ```

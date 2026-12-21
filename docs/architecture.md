@@ -25,6 +25,12 @@ Mattermost is unmodified Team Edition. Efferhub talks to it with a bot token and
 
 Each bot has its own turn settings. A paused bot does not reply. Otherwise the service checks, in order: whether the bot was mentioned (direct messages count as addressed to the bot), the reply probability, the decay limit inside a thread, and the minimum gap since the bot's previous reply in that channel. Those timers are kept in memory and start again when the process restarts.
 
+## Several bots in one channel
+
+A bot with more than one agent is treated as an evaluator. A bot with one agent waits until every evaluator that belongs to that channel has finished on the thread, for up to 15 minutes. Only one single-agent bot may generate a reply in a thread at a time.
+
+The Docker demo bot, Effervesce 1.0, has one agent. The turn-taking example has two, so it counts as an evaluator. If both run in the same channel, Effervesce waits for the turn-taking bot before it speaks. Direct messages skip this wait.
+
 ## What a reply is
 
 Agents belong to a bot and run one after another, in `order_index` order, during the same turn. The next agent starts only after the previous one has finished. That text is passed on as additional context. Earlier agents are not posted. Only the last agent's text is posted.

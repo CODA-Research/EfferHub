@@ -10,7 +10,7 @@ Python 3.11 or newer, a virtualenv, and a filled-in `.env`:
 
 ```bash
 python3 -m venv /opt/efferhub/.venv
-/opt/efferhub/.venv/bin/pip install efferhub
+/opt/efferhub/.venv/bin/pip install git+https://github.com/CODA-Research/EfferHub.git
 ```
 
 `EFFERHUB_HOST` should stay `127.0.0.1`. A systemd unit:

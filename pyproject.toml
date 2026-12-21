@@ -6,7 +6,11 @@ build-backend = "setuptools.build_meta"
 name = "efferhub"
 version = "0.1.0"
 description = "Self-hosted platform for research on group conversational bots"
+readme = "README.md"
 license = { text = "Apache-2.0" }
+authors = [
+  { name = "Erjon Skenderi" },
+]
 requires-python = ">=3.11"
 classifiers = [
   "License :: OSI Approved :: Apache Software License",
@@ -26,6 +30,7 @@ dependencies = [
   "numpy>=1.24",
   "itsdangerous>=2.1",
   "pydantic-settings>=2.2",
+  "python-dotenv>=1.0",
   "httpx>=0.27",
   "markitdown[pdf]>=0.1.5",
 ]
@@ -37,6 +42,11 @@ dev = [
   "ruff>=0.1.9",
   "black>=23.9",
 ]
+
+[project.urls]
+Homepage = "https://efferhub.com"
+Repository = "https://github.com/CODA-Research/EfferHub"
+Issues = "https://github.com/CODA-Research/EfferHub/issues"
 
 [project.scripts]
 efferhub = "efferhub.cli:main"
