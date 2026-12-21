@@ -9,8 +9,10 @@ The paths below are examples. Replace them with the directories on the machine y
 Python 3.11 or newer, a virtualenv, and a filled-in `.env`:
 
 ```bash
+git clone https://github.com/CODA-Research/EfferHub.git /opt/efferhub/src
 python3 -m venv /opt/efferhub/.venv
-/opt/efferhub/.venv/bin/pip install git+https://github.com/CODA-Research/EfferHub.git
+/opt/efferhub/.venv/bin/pip install /opt/efferhub/src
+cp /opt/efferhub/src/.env.example /opt/efferhub/.env
 ```
 
 `EFFERHUB_HOST` should stay `127.0.0.1`. A systemd unit:
