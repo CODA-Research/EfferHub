@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
-"""Write agent outputs from the Efferhub SQLite database as JSON lines.
-
-Chat messages stay in Mattermost. This script reads only the agentoutputlog
-table. It does not read bot tokens.
-"""
+"""Export the agentoutputlog table as JSON lines."""
 
 from __future__ import annotations
 

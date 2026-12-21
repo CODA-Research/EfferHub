@@ -13,9 +13,9 @@ python3 -m venv /tmp/efferhub-licenses
 /tmp/efferhub-licenses/bin/pip-licenses --format=markdown --with-urls
 ```
 
-The command also prints this project and `setuptools`. Those two rows are left out of the table. This project is Apache-2.0. `setuptools` is the build tool pip uses to install the package. It is not imported when Efferhub runs. Its licence file is the MIT licence. `pip-licenses` 5.x reported both rows as `UNKNOWN` because the package metadata has no `License` classifier it knows how to read. `uvloop` had a blank URL in that output. The link below is its project page.
+The command also lists this project and `setuptools`. Both are omitted here. This project is Apache-2.0. `setuptools` is only used by pip while installing, and its licence file is MIT. `pip-licenses` printed both as `UNKNOWN`. It also left the `uvloop` URL blank; the table uses the project page.
 
-No package in this install was reported as GPL, AGPL, or LGPL. `certifi` is MPL-2.0.
+No GPL, AGPL, or LGPL packages. `certifi` is MPL-2.0.
 
 | Name               | Version    | License                                              | URL                                                                                |
 |--------------------|------------|------------------------------------------------------|------------------------------------------------------------------------------------|

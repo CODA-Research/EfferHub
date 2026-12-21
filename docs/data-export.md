@@ -12,7 +12,7 @@ The default SQLite file is `data/efferhub.db` under `EFFERHUB_DATA_DIR`.
 
 ## Agent outputs
 
-`scripts/export_agent_outputs.py` writes one JSON object per line. It reads only `agentoutputlog`. It does not read bot tokens.
+`scripts/export_agent_outputs.py` writes one JSON object per line from `agentoutputlog`. Bot tokens are not in that table.
 
 ```bash
 python scripts/export_agent_outputs.py --output agent-outputs.jsonl
@@ -26,8 +26,6 @@ Each line has `id`, `bot_id`, `agent_id`, `agent_name`, `agent_role`, `output_te
 
 Export chat messages from Mattermost. `mmctl export` and a PostgreSQL dump both work. Efferhub does not copy those posts into its own database.
 
-A Mattermost export and an agent-output file join on the Mattermost post id: `trigger_post_id` is the message the bot was answering, and a posted reply is an ordinary Mattermost post by the bot user.
+A Mattermost export and an agent-output file join on the post id. `trigger_post_id` is the message the bot was answering. A posted reply is a normal Mattermost post by the bot user.
 
-## What this does not export
-
-The script does not decrypt bot tokens and does not write `.env`. Copy `.env` only into a place that is already used for secrets.
+Keep `.env` with your other secrets. The export script does not read it.
