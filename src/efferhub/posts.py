@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from typing import Any, Dict, Iterable, List, Optional
 
-from .crypto import decrypt_token
+from .crypto import decrypt_bot_token
 from .models import Bot
 from .mm_client import create_mm_client
 
@@ -14,7 +14,9 @@ logger = logging.getLogger(__name__)
 
 
 def _client_for_bot(bot: Bot):
-    token = decrypt_token(bot.mm_token_encrypted)
+    token = decrypt_bot_token(bot.name, bot.mm_token_encrypted)
+    if not token:
+        raise RuntimeError(f"Could not decrypt the stored token for bot {bot.name}")
     return create_mm_client(token)
 
 

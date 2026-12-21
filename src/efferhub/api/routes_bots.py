@@ -15,7 +15,7 @@ from markitdown import MarkItDown
 
 from .. import schemas
 from ..config import get_settings
-from ..crypto import decrypt_token
+from ..crypto import decrypt_bot_token
 from ..crypto import encrypt_token
 from ..db import get_session
 from ..mm_client import create_mm_client
@@ -328,7 +328,12 @@ def get_bot_channels(bot_id: int, session: Session = Depends(get_session)) -> JS
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Bot not found")
     
     try:
-        token = decrypt_token(bot.mm_token_encrypted)
+        token = decrypt_bot_token(bot.name, bot.mm_token_encrypted)
+        if not token:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Could not decrypt the stored token for bot {bot.name}",
+            )
         client = create_mm_client(token)
         channels = client.get_channels()
         

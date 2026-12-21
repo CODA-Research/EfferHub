@@ -21,7 +21,7 @@ from sqlmodel import Session, select
 import websockets
 
 from .config import get_settings
-from .crypto import decrypt_token
+from .crypto import decrypt_bot_token
 from .db import engine, init_db
 from .llm import generate_llm_reply, strip_think_blocks
 from .metrics import MESSAGES_PROCESSED
@@ -1867,7 +1867,9 @@ def run_websocket_listener(bot_id: int) -> None:
             return
 
     settings = get_settings()
-    token = decrypt_token(bot.mm_token_encrypted)
+    token = decrypt_bot_token(bot.name, bot.mm_token_encrypted)
+    if not token:
+        return
     driver = Driver(
         {
             "url": settings.mattermost_url.host,
