@@ -35,7 +35,7 @@ cp .env.example .env
 efferhub serve
 ```
 
-Set `MATTERMOST_URL`, `DASHBOARD_PASSWORD`, `SESSION_SECRET`, and `FERNET_KEY` in `.env`. Create a bot in Mattermost and paste its token into the dashboard.
+Set `MATTERMOST_URL`, `DASHBOARD_PASSWORD`, `SESSION_SECRET`, and `FERNET_KEY` in `.env`. Create the bot account in Mattermost first, then create it again in the dashboard with that token. The steps are in [docs/bots.md](docs/bots.md).
 
 ## Production
 
@@ -67,7 +67,7 @@ Two chat commands work only when the bot is explicitly mentioned and has a singl
 
 Retrieval runs when an agent prompt contains `<ADDITIONAL_CONTEXT>`. The service replaces that tag with excerpts from the bot's uploaded files.
 
-The full environment file is described in [docs/configuration.md](docs/configuration.md). Example agents are in `examples/agents/`.
+Bot accounts are created in Mattermost, then in the dashboard. See [docs/bots.md](docs/bots.md). The environment file is in [docs/configuration.md](docs/configuration.md). Example agents are in `examples/agents/`.
 
 ## Data and privacy
 

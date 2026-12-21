@@ -23,7 +23,7 @@ The script creates `.env` when it is missing, generates the passwords there, and
 - Mattermost: http://localhost:8065
 - Dashboard: http://127.0.0.1:8000/dashboard/login
 
-Read `MM_ADMIN_PASSWORD` and `DASHBOARD_PASSWORD` from `.env`. The Mattermost username is `admin`. The example bot is `@effervesce` in the `demo` channel of the `research` team.
+Read `MM_ADMIN_PASSWORD` and `DASHBOARD_PASSWORD` from `.env`. The Mattermost username is `admin`. The example bot is `@effervesce` in the `demo` channel of the `research` team. Adding another bot is described in [bots.md](bots.md).
 
 Running the script again skips accounts, the team, the channel, the bot, and the agent that already exist.
 

@@ -49,7 +49,7 @@ For a research server, set these in `config.json` or with environment variables:
 
 Turn email notifications off as well unless the study needs them. Leave local mode off unless a tool on the same machine needs `mmctl --local`. Do not publish the Mattermost port past nginx.
 
-Create bot accounts in Mattermost, then paste each bot token into the Efferhub dashboard. The token is stored encrypted with `FERNET_KEY`.
+Create each bot account in Mattermost, then create it in the Efferhub dashboard with that token. The token is stored encrypted with `FERNET_KEY`. The screens are in `docs/bots.md`.
 
 ## nginx and TLS
 

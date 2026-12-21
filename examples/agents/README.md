@@ -8,4 +8,4 @@ These files hold the neutral agents used with Efferhub. They contain prompts and
 
 The published studies ran these agents on `qwen3:14b`. The quickstart default is the smaller `qwen3:1.7b`.
 
-To use an example, create a bot in the dashboard, then add each agent with the fields from the JSON file.
+To use an example, create a bot in the dashboard, then add each agent with the fields from the JSON file. The screens are described in [docs/bots.md](../../docs/bots.md).
