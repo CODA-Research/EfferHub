@@ -17,8 +17,6 @@ class Settings(BaseSettings):
     mattermost_port: int = Field(443, env="MATTERMOST_PORT")
 
     db_url: str = Field("sqlite:///./bot.db", env="DB_URL")
-    redis_url: str = Field("redis://redis:6379/0", env="REDIS_URL")
-
     dashboard_password: str = Field(..., env="DASHBOARD_PASSWORD")
     fernet_key: str = Field(..., env="FERNET_KEY")
 

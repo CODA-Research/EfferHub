@@ -5,7 +5,6 @@ from __future__ import annotations
 import os
 from typing import Generator
 
-import fakeredis
 import pytest
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
@@ -21,7 +20,6 @@ def configure_env(tmp_path_factory: pytest.TempPathFactory) -> Generator[None, N
     os.environ["MATTERMOST_SCHEME"] = "https"
     os.environ["MATTERMOST_PORT"] = "443"
     os.environ["DB_URL"] = f"sqlite:///{db_path}"
-    os.environ["REDIS_URL"] = "redis://localhost:6379/0"
     os.environ["DASHBOARD_PASSWORD"] = "secret"
     os.environ["FERNET_KEY"] = Fernet.generate_key().decode()
     os.environ["LOG_LEVEL"] = "INFO"
@@ -40,19 +38,7 @@ def configure_env(tmp_path_factory: pytest.TempPathFactory) -> Generator[None, N
 
 
 @pytest.fixture()
-def fake_redis(monkeypatch: pytest.MonkeyPatch) -> fakeredis.FakeRedis:
-    redis_instance = fakeredis.FakeRedis()
-
-    from app import queues
-    from app import ws_worker
-
-    monkeypatch.setattr(queues, "get_redis", lambda: redis_instance)
-    monkeypatch.setattr(ws_worker, "get_redis", lambda: redis_instance)
-    return redis_instance
-
-
-@pytest.fixture()
-def client(fake_redis: fakeredis.FakeRedis, monkeypatch: pytest.MonkeyPatch) -> TestClient:
+def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
     from app import runtime
     from app.main import app
 

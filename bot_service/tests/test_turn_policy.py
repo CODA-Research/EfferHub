@@ -5,15 +5,16 @@ from __future__ import annotations
 import random
 import time
 
-import fakeredis
+from app.turn_policy import RoundRobinSelector, TurnPolicy, _timestamp_storage
 
-from app.turn_policy import RoundRobinSelector, TurnPolicy
+
+def setup_function() -> None:
+    _timestamp_storage.clear()
 
 
 def test_probability_distribution():
     random.seed(42)
-    redis_conn = fakeredis.FakeRedis()
-    policy = TurnPolicy(redis_conn)
+    policy = TurnPolicy()
     trials = 1000
     hits = sum(1 for _ in range(trials) if policy.probability_ok(30))
     ratio = hits / trials
@@ -31,8 +32,7 @@ def test_reply_chance_decays_toward_the_thread_limit():
 
 
 def test_min_gap_enforcement():
-    redis_conn = fakeredis.FakeRedis()
-    policy = TurnPolicy(redis_conn)
+    policy = TurnPolicy()
     bot_id = 1
     channel_id = "chan"
 
@@ -41,13 +41,11 @@ def test_min_gap_enforcement():
     assert policy.min_gap_ok(bot_id, channel_id, 10) is False
 
     now = int(time.time()) - 20
-    redis_conn.set(f"bot:{bot_id}:channel:{channel_id}:last_ts", now)
+    _timestamp_storage[f"bot:{bot_id}:channel:{channel_id}:last_ts"] = now
     assert policy.min_gap_ok(bot_id, channel_id, 10) is True
 
 
 def test_round_robin_selector():
-    redis_conn = fakeredis.FakeRedis()
-    selector = RoundRobinSelector(redis_conn)
+    selector = RoundRobinSelector()
     order = [selector.next_agent_id(1, [5, 7, 9]) for _ in range(5)]
     assert order == [5, 7, 9, 5, 7]
-
