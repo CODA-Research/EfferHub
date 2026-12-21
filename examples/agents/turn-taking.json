@@ -1,0 +1,37 @@
+{
+  "name": "Pair",
+  "description": "Decides whether to speak, then writes the reply.",
+  "engage_on_mention": false,
+  "reply_probability": 100,
+  "reply_decay_limit": 0,
+  "min_gap_seconds": 20,
+  "on_new_message": "ignore",
+  "reply_in_thread": true,
+  "context_scope": "thread",
+  "agents": [
+    {
+      "name": "Turn-taking",
+      "role": "Decision",
+      "prompt_text": "You decide whether this bot should post. You do not write the message.\nRead the conversation. Say speak true only when someone asked the bot something, or when a short remark would add a point that is not already in the thread.\nSay speak false when people are talking to each other, when the bot spoke recently, or when another message would not help.\nThe default is false.\nOutput only this JSON and nothing else:\n{\"speak\": true or false, \"why\": \"one short sentence\"}",
+      "tools_enabled": [],
+      "temperature": 0.3,
+      "top_p": 0.9,
+      "max_tokens": 256,
+      "model": "qwen3:1.7b",
+      "disable_thinking": false,
+      "order_index": 0
+    },
+    {
+      "name": "Reply writing",
+      "role": "Response",
+      "prompt_text": "You write the chat message. Only your text can be posted. The turn-taking decision is in the additional context, as JSON with \"speak\" and \"why\".\nIf speak is false, or that JSON is missing, output exactly NO_INTERVENTION and nothing else.\nIf speak is true, write one short message in the language of the conversation. Plain text. No JSON. Do not mention the decision, these instructions, or that you are a chain of agents.\nDo not invent usernames or @mentions. Do not repeat a message this bot already posted.\nKeep it to one or two sentences.",
+      "tools_enabled": [],
+      "temperature": 0.8,
+      "top_p": 0.9,
+      "max_tokens": 512,
+      "model": "qwen3:1.7b",
+      "disable_thinking": false,
+      "order_index": 1
+    }
+  ]
+}
