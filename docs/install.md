@@ -64,6 +64,19 @@ Set `COMPOSE_PROFILES` in `.env`.
 - `gpu` starts Ollama with `--gpus all`. The NVIDIA Container Toolkit must be installed. Do not set this together with an external `OLLAMA_URL`.
 - `https` starts Caddy (`caddy:2.11.9`) on ports 80 and 443. Set `EFFERHUB_DOMAIN` to the public name, and set `MM_SITEURL` to `https://that-name`. Caddy obtains a certificate from Let's Encrypt. Mattermost stays on port 8065 and the dashboard stays on `127.0.0.1:8000`.
 
+## Add a model
+
+The bundled Ollama is only on the Compose network. Pull from inside that container. The files stay in the `ollama-data` volume.
+
+```bash
+docker compose exec ollama ollama pull qwen3:14b
+docker compose restart efferhub
+```
+
+With the `gpu` profile the service name is `ollama-gpu` instead of `ollama`.
+
+The agent form loads the model list when Efferhub starts, so the restart is what makes the new name appear. Pick it on the agent, or set `OLLAMA_MODEL` in `.env` and leave the agent's model empty. The first install pulls only `OLLAMA_MODEL` (`qwen3:1.7b`) and `RAG_EMBEDDING_MODEL` (`mxbai-embed-large`).
+
 ## What the example bot uses
 
 `examples/agents/effervesce-1.0.json` records the study model `qwen3:14b`. The installer registers that prompt and sets the demo agent's model to `OLLAMA_MODEL`, which is `qwen3:1.7b` unless you change it.
