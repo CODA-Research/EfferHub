@@ -56,7 +56,7 @@ From the bot page, open **Manage Agents** and **Create Agent**. Agents run from 
 | Disable thinking | Sends `think: false` for this agent. |
 | Order Index | Leave empty to take the next number. |
 
-`examples/agents/effervesce-1.0.json` is one agent. `examples/agents/facilion-chain.json` is four. Copy each agent's fields into the form. The study model in those files is `qwen3:14b`. Pick a model that is actually installed, or leave the model empty.
+`examples/agents/effervesce-1.0.json` is one agent. `examples/agents/facilion-chain.json` is four. Copy each agent's fields into the form. Both files use `qwen3:1.7b`. Leave the model empty to follow `OLLAMA_MODEL` instead.
 
 A chain can decline to post. If the last agent returns `NO_INTERVENTION` or `{"intervention_needed": false}`, Efferhub stores the text and does not post it.
 

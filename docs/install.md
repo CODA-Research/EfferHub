@@ -79,7 +79,7 @@ The agent form loads the model list when Efferhub starts, so the restart is what
 
 ## What the example bot uses
 
-`examples/agents/effervesce-1.0.json` records the study model `qwen3:14b`. The installer registers that prompt and sets the demo agent's model to `OLLAMA_MODEL`, which is `qwen3:1.7b` unless you change it.
+`examples/agents/effervesce-1.0.json` uses `qwen3:1.7b`. The installer registers that prompt and sets the demo agent's model from `OLLAMA_MODEL`, which is the same value unless you change `.env`.
 
 ## Backup and restore
 

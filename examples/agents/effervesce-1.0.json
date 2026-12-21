@@ -17,7 +17,7 @@
       "temperature": 0.8,
       "top_p": 0.9,
       "max_tokens": 15978,
-      "model": "qwen3:14b",
+      "model": "qwen3:1.7b",
       "disable_thinking": false,
       "order_index": 0
     }

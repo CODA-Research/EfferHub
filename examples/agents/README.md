@@ -6,6 +6,6 @@ These files hold the neutral agents used with Efferhub. They contain prompts and
 - `facilion-chain.json` — the four-agent Facilion moderator chain.
 - `generic-chain.md` — shorter sample prompts for a decision, retrieval, and writing chain.
 
-The published studies ran these agents on `qwen3:14b`. The quickstart default is the smaller `qwen3:1.7b`.
+These files use `qwen3:1.7b`, the model the installer pulls.
 
 To use an example, create a bot in the dashboard, then add each agent with the fields from the JSON file. The screens are described in [docs/bots.md](../../docs/bots.md).
