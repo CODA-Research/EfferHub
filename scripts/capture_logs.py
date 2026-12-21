@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Capture and filter bot service logs for agent debugging.
+Capture and filter Efferhub JSON logs for agent debugging.
 This script can tail logs from a file or parse JSON logs from stdout.
 """
 
@@ -36,7 +36,7 @@ def format_log_entry(entry: dict) -> str:
     color = colors.get(level, "")
     level_str = f"{color}{level:8}{reset}"
     
-    # Extract logger name (e.g., "app.ws_worker" -> "ws_worker")
+    # Extract logger name (e.g., "efferhub.ws_worker" -> "ws_worker")
     logger_short = logger.split(".")[-1] if "." in logger else logger
     
     return f"{time} {level_str} [{logger_short:15}] {message}"
@@ -81,7 +81,7 @@ def filter_agent_logs(entry: dict, bot_id: Optional[int] = None, agent_id: Optio
 def main():
     import argparse
     
-    parser = argparse.ArgumentParser(description="Capture and filter bot service logs for agent debugging")
+    parser = argparse.ArgumentParser(description="Capture and filter Efferhub JSON logs for agent debugging")
     parser.add_argument("--bot-id", type=int, help="Filter logs for specific bot ID")
     parser.add_argument("--agent-id", type=int, help="Filter logs for specific agent ID")
     parser.add_argument("--level", choices=["DEBUG", "INFO", "WARNING", "ERROR"], help="Filter by log level")
