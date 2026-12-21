@@ -28,8 +28,8 @@ def configure_env(tmp_path_factory: pytest.TempPathFactory) -> Generator[None, N
     os.environ["SESSION_SECRET"] = "session-secret"
     os.environ.setdefault("METRICS_NAMESPACE", "test")
 
-    from app.config import get_settings
-    from app.db import init_db
+    from efferhub.config import get_settings
+    from efferhub.db import init_db
 
     get_settings.cache_clear()  # type: ignore[attr-defined]
     init_db()
@@ -39,8 +39,8 @@ def configure_env(tmp_path_factory: pytest.TempPathFactory) -> Generator[None, N
 
 @pytest.fixture()
 def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
-    from app import runtime
-    from app.main import app
+    from efferhub import runtime
+    from efferhub.main import app
 
     monkeypatch.setattr(runtime, "ensure_ws_listener", lambda bot_id: None)
     with TestClient(app) as test_client:

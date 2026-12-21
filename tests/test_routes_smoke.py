@@ -69,7 +69,7 @@ def test_create_bots_and_round_robin(client: TestClient, auth_headers: dict, mon
         captured.append(text)
         return {"message": text}
 
-    import app.ws_worker as worker
+    import efferhub.ws_worker as worker
 
     monkeypatch.setattr(worker, "post_message", fake_post_message)
 

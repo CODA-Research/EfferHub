@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 
 def test_newer_posts_are_the_messages_that_arrived_after_the_trigger() -> None:
-    from app import ws_worker
+    from efferhub import ws_worker
     posts = [
         {"id": "a", "user_id": "u1", "create_at": 1, "message": "first"},
         {"id": "b", "user_id": "bot", "create_at": 2, "message": "already posted"},
@@ -19,7 +19,7 @@ def test_newer_posts_are_the_messages_that_arrived_after_the_trigger() -> None:
 
 
 def test_on_new_message_action_uses_the_setting_and_falls_back_to_the_old_checkbox() -> None:
-    from app import ws_worker
+    from efferhub import ws_worker
     assert ws_worker.on_new_message_action(
         SimpleNamespace(on_new_message="rewrite", cancel_on_new_message=True)
     ) == "rewrite"
@@ -32,7 +32,7 @@ def test_on_new_message_action_uses_the_setting_and_falls_back_to_the_old_checkb
 
 
 def test_a_rewritten_reply_marks_the_posts_it_already_covered() -> None:
-    from app import ws_worker
+    from efferhub import ws_worker
     ws_worker._answered_post_ids.clear()
     ws_worker.remember_answered_posts(9, {"a", "b"})
 
@@ -44,7 +44,7 @@ def test_a_rewritten_reply_marks_the_posts_it_already_covered() -> None:
 
 
 def test_thread_context_drops_messages_from_other_threads() -> None:
-    from app import ws_worker
+    from efferhub import ws_worker
 
     posts = [
         {"id": "root", "root_id": "", "create_at": 1, "message": "start"},
@@ -61,7 +61,7 @@ def test_thread_context_drops_messages_from_other_threads() -> None:
 
 
 def test_thread_history_labels_every_author_including_trigger() -> None:
-    from app import ws_worker
+    from efferhub import ws_worker
 
     posts = [
         {"id": "root", "user_id": "u-erjon", "message": "Proposal: open borders are fine"},
@@ -92,7 +92,7 @@ def test_thread_history_labels_every_author_including_trigger() -> None:
 
 
 def test_abstain_and_repeated_message_are_not_posted() -> None:
-    from app.ws_worker import _is_abstain, repeats_own_previous_message
+    from efferhub.ws_worker import _is_abstain, repeats_own_previous_message
 
     assert _is_abstain("NO_INTERVENTION")
     assert _is_abstain('{"intervention_needed": false}')
@@ -107,7 +107,7 @@ def test_abstain_and_repeated_message_are_not_posted() -> None:
 
 
 def test_deleted_and_reply_posts_resolve_to_a_postable_root() -> None:
-    from app.ws_worker import postable_root_id
+    from efferhub.ws_worker import postable_root_id
 
     assert postable_root_id(None) is None
     assert postable_root_id({"id": "root", "root_id": "", "delete_at": 123}) is None
@@ -116,7 +116,7 @@ def test_deleted_and_reply_posts_resolve_to_a_postable_root() -> None:
 
 
 def test_thread_reply_count_ignores_the_opening_post() -> None:
-    from app.ws_worker import thread_reply_count
+    from efferhub.ws_worker import thread_reply_count
 
     posts = [
         {"id": "root", "message": "topic"},
@@ -129,7 +129,7 @@ def test_thread_reply_count_ignores_the_opening_post() -> None:
 
 
 def test_merge_posts_keeps_one_copy_in_time_order() -> None:
-    from app import ws_worker
+    from efferhub import ws_worker
     merged = ws_worker.merge_posts(
         [{"id": "b", "create_at": 2}, {"id": "a", "create_at": 1}],
         [{"id": "a", "create_at": 1}, {"id": "c", "create_at": 3}],
@@ -139,7 +139,7 @@ def test_merge_posts_keeps_one_copy_in_time_order() -> None:
 
 
 def test_sanitize_reply_mentions_keeps_only_thread_usernames() -> None:
-    from app.ws_worker import sanitize_reply_mentions
+    from efferhub.ws_worker import sanitize_reply_mentions
 
     text = "Hey @Nora and @user and @ThinkTwice, focus please."
     cleaned = sanitize_reply_mentions(text, {"nora"})
@@ -150,7 +150,7 @@ def test_single_agent_waits_for_multi_agent_then_resumes() -> None:
     import threading
     import time
 
-    from app import ws_worker
+    from efferhub import ws_worker
 
     ws_worker.reset_thread_turns_for_tests()
     key = "thread:wait-test"
@@ -188,7 +188,7 @@ def test_single_agent_waits_until_evaluator_queue_is_idle() -> None:
     import threading
     import time
 
-    from app import ws_worker
+    from efferhub import ws_worker
 
     ws_worker.reset_thread_turns_for_tests()
     key = "thread:through-trigger"
@@ -223,7 +223,7 @@ def test_single_agent_waits_until_evaluator_queue_is_idle() -> None:
 
 def test_posted_reply_blocks_next_single_until_evaluator_finishes() -> None:
     """After a debater posts, others wait for Facilion before the next turn."""
-    from app import ws_worker
+    from efferhub import ws_worker
 
     ws_worker.reset_thread_turns_for_tests()
     key = "thread:post-gate"
@@ -240,7 +240,7 @@ def test_posted_reply_blocks_next_single_until_evaluator_finishes() -> None:
 
 def test_evaluator_own_posts_do_not_block_debaters() -> None:
     """Facilion's replies must not sit as pending forever (own WS is skipped)."""
-    from app import ws_worker
+    from efferhub import ws_worker
 
     ws_worker.reset_thread_turns_for_tests()
     key = "thread:facilion-own"
@@ -262,7 +262,7 @@ def test_single_agents_take_turns_one_at_a_time() -> None:
     import threading
     import time
 
-    from app import ws_worker
+    from efferhub import ws_worker
 
     ws_worker.reset_thread_turns_for_tests()
     key = "thread:single-slot"
@@ -295,7 +295,7 @@ def test_all_bots_enqueue_fifo_per_thread() -> None:
     import queue
     import threading
 
-    from app import ws_worker
+    from efferhub import ws_worker
 
     ws_worker.reset_thread_turns_for_tests()
     ws_worker.register_serial_evaluator(1, 4)
@@ -377,7 +377,7 @@ def test_direct_message_does_not_wait_for_group_evaluator() -> None:
     import queue
     import threading
 
-    from app import ws_worker
+    from efferhub import ws_worker
 
     ws_worker.reset_thread_turns_for_tests()
     ws_worker.register_serial_evaluator(1, 4)
@@ -414,7 +414,7 @@ def test_direct_message_does_not_wait_for_group_evaluator() -> None:
 
 
 def test_evaluator_outside_the_channel_does_not_block() -> None:
-    from app import ws_worker
+    from efferhub import ws_worker
 
     ws_worker.reset_thread_turns_for_tests()
     ws_worker.register_serial_evaluator(1, 4)
@@ -443,14 +443,14 @@ def test_evaluator_outside_the_channel_does_not_block() -> None:
 
 
 def test_strip_think_blocks_removes_empty_and_full_blocks() -> None:
-    from app.llm import strip_think_blocks
+    from efferhub.llm import strip_think_blocks
 
     assert strip_think_blocks("<think></think>Hello") == "Hello"
     assert strip_think_blocks("<think>secret</think>\nNO_INTERVENTION") == "NO_INTERVENTION"
 
 
 def test_inflight_claim_blocks_a_second_owner() -> None:
-    from app import ws_worker
+    from efferhub import ws_worker
 
     ws_worker._inflight_post_ids.clear()
     assert ws_worker.claim_inflight_post(1, "post-a")

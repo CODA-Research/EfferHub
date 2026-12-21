@@ -52,7 +52,7 @@ def test_rag_retrieval(client: TestClient, auth_headers: dict, monkeypatch: pyte
         captured["message"] = text
         return {"message": text}
 
-    import app.ws_worker as worker
+    import efferhub.ws_worker as worker
 
     monkeypatch.setattr(worker, "post_message", fake_post_message)
 
@@ -62,7 +62,7 @@ def test_rag_retrieval(client: TestClient, auth_headers: dict, monkeypatch: pyte
 
 
 def test_select_chunks_drops_weak_and_neighboring_passages() -> None:
-    from app.rag.store import select_chunks
+    from efferhub.rag.store import select_chunks
 
     candidates = [
         {"score": 0.80, "file_id": "1", "chunk_index": 4, "text": "best"},
@@ -76,7 +76,7 @@ def test_select_chunks_drops_weak_and_neighboring_passages() -> None:
 
 
 def test_rag_query_keeps_newest_text_inside_embedder_budget() -> None:
-    from app.ws_worker import _fit_rag_query
+    from efferhub.ws_worker import _fit_rag_query
 
     pieces = ["early question about principles", "short reply", "what did the paper say about legitimacy?"]
     fitted = _fit_rag_query(pieces, budget=60)
@@ -88,7 +88,7 @@ def test_rag_query_keeps_newest_text_inside_embedder_budget() -> None:
 def test_additional_context_tag_is_replaced_regardless_of_case() -> None:
     from types import SimpleNamespace
 
-    from app.llm import _compose_prompt
+    from efferhub.llm import _compose_prompt
 
     agent = SimpleNamespace(id=1, name="tester", prompt_text="Use this:\n<additional_context>\nThen answer.")
     prompt = _compose_prompt(agent, "hello", "Source notes (v1) >> 'a fact'", "", None)

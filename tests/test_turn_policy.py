@@ -5,7 +5,7 @@ from __future__ import annotations
 import random
 import time
 
-from app.turn_policy import RoundRobinSelector, TurnPolicy, _timestamp_storage
+from efferhub.turn_policy import RoundRobinSelector, TurnPolicy, _timestamp_storage
 
 
 def setup_function() -> None:
