@@ -1,20 +1,29 @@
-FROM python:3.11-slim
+FROM python:3.11.14-slim-bookworm
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
-WORKDIR /srv/efferhub
-
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential \
+        build-essential \
+        util-linux \
+    && useradd --create-home --uid 10001 --shell /usr/sbin/nologin efferhub \
     && rm -rf /var/lib/apt/lists/*
 
-COPY pyproject.toml ./
+WORKDIR /srv/efferhub
+
+COPY pyproject.toml README.md ./
 COPY src ./src
 
-RUN pip install --upgrade pip && pip install --no-cache-dir .
+RUN pip install --upgrade pip && pip install --no-cache-dir . \
+    && apt-get update \
+    && apt-get purge -y build-essential \
+    && apt-get autoremove -y \
+    && rm -rf /var/lib/apt/lists/*
 
-RUN mkdir -p /srv/efferhub/data
+COPY deploy/entrypoint.sh /entrypoint.sh
+RUN chmod 755 /entrypoint.sh \
+    && mkdir -p /srv/efferhub/data \
+    && chown -R efferhub:efferhub /srv/efferhub
 
 ENV EFFERHUB_HOST=0.0.0.0 \
     EFFERHUB_PORT=8000 \
@@ -22,4 +31,4 @@ ENV EFFERHUB_HOST=0.0.0.0 \
 
 EXPOSE 8000
 
-CMD ["efferhub", "serve"]
+ENTRYPOINT ["/entrypoint.sh"]
