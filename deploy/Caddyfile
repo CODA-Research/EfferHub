@@ -1,0 +1,9 @@
+{$EFFERHUB_DOMAIN} {
+	encode gzip
+	handle /dashboard* {
+		reverse_proxy efferhub:8000
+	}
+	handle {
+		reverse_proxy mattermost:8065
+	}
+}

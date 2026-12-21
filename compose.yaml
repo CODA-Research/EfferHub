@@ -1,0 +1,177 @@
+# Efferhub quickstart. Image tags are pinned. Build only the Efferhub image.
+# Leave OLLAMA_URL empty to start the bundled Ollama service. Set it to an
+# existing server, for example http://host.docker.internal:11434, to skip that
+# service. Optional profiles, set with COMPOSE_PROFILES: gpu, https.
+
+x-ollama: &ollama
+  image: ollama/ollama:0.40.25
+  environment:
+    OLLAMA_HOST: 0.0.0.0:11434
+  volumes:
+    - ollama-data:/root/.ollama
+  healthcheck:
+    test: ["CMD", "ollama", "list"]
+    interval: 10s
+    timeout: 5s
+    retries: 20
+    start_period: 10s
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: postgres:16.16-alpine
+    environment:
+      POSTGRES_USER: mmuser
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: mattermost
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mmuser -d mattermost"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
+
+  mattermost:
+    image: mattermost/mattermost-team-edition:11.7.17
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      MM_SQLSETTINGS_DRIVERNAME: postgres
+      MM_SQLSETTINGS_DATASOURCE: postgres://mmuser:${POSTGRES_PASSWORD}@postgres:5432/mattermost?sslmode=disable&connect_timeout=10
+      MM_SERVICESETTINGS_SITEURL: ${MM_SITEURL:-http://localhost:8065}
+      MM_SERVICESETTINGS_ENABLEBOTACCOUNTCREATION: "true"
+      MM_SERVICESETTINGS_ENABLELOCALMODE: "true"
+      MM_SERVICESETTINGS_ENABLEUSERACCESSTOKENS: "true"
+      MM_LOGSETTINGS_ENABLEDIAGNOSTICS: "false"
+      MM_EMAILSETTINGS_SENDPUSHNOTIFICATIONS: "false"
+      MM_EMAILSETTINGS_SENDEMAILNOTIFICATIONS: "false"
+      MM_EMAILSETTINGS_REQUIREEMAILVERIFICATION: "false"
+    ports:
+      - "${MATTERMOST_PUBLISH:-8065}:8065"
+    volumes:
+      - mattermost-config:/mattermost/config
+      - mattermost-data:/mattermost/data
+      - mattermost-logs:/mattermost/logs
+      - mattermost-plugins:/mattermost/plugins
+      - mattermost-client-plugins:/mattermost/client/plugins
+      - mattermost-bleve:/mattermost/bleve-indexes
+    healthcheck:
+      test: ["CMD", "/mattermost/bin/mmctl", "system", "status", "--local"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 40s
+    restart: unless-stopped
+
+  ollama:
+    <<: *ollama
+    profiles: ["ollama"]
+
+  ollama-gpu:
+    <<: *ollama
+    profiles: ["gpu"]
+    gpus: all
+    networks:
+      default:
+        aliases:
+          - ollama
+
+  efferhub:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+    env_file:
+      - .env
+    environment:
+      MATTERMOST_URL: http://mattermost:8065
+      MATTERMOST_SCHEME: http
+      MATTERMOST_PORT: "8065"
+      OLLAMA_BASE_URL: ${OLLAMA_URL:-http://ollama:11434}
+      EFFERHUB_HOST: 0.0.0.0
+      EFFERHUB_PORT: "8000"
+      EFFERHUB_DATA_DIR: /srv/efferhub/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      mattermost:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${EFFERHUB_PUBLISH:-8000}:8000"
+    volumes:
+      - efferhub-data:/srv/efferhub/data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/dashboard/healthz')",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    restart: unless-stopped
+
+  setup:
+    image: python:3.11.14-slim-bookworm
+    env_file:
+      - .env
+    environment:
+      OLLAMA_URL: ${OLLAMA_URL:-http://ollama:11434}
+      MM_URL: http://mattermost:8065
+      EFFERHUB_URL: http://efferhub:8000
+      MM_ADMIN_USER: ${MM_ADMIN_USER:-admin}
+      MM_ADMIN_EMAIL: ${MM_ADMIN_EMAIL:-admin@example.com}
+      EXAMPLE_PATH: /examples/agents/effervesce-1.0.json
+      SETUP_STATE: /state
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./scripts/setup.py:/setup/setup.py:ro
+      - ./examples:/examples:ro
+      - setup-state:/state
+    depends_on:
+      mattermost:
+        condition: service_healthy
+      efferhub:
+        condition: service_healthy
+    entrypoint: ["python", "/setup/setup.py"]
+    restart: "no"
+
+  caddy:
+    image: caddy:2.11.9
+    profiles: ["https"]
+    environment:
+      EFFERHUB_DOMAIN: ${EFFERHUB_DOMAIN:-}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      mattermost:
+        condition: service_healthy
+      efferhub:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  mattermost-config:
+  mattermost-data:
+  mattermost-logs:
+  mattermost-plugins:
+  mattermost-client-plugins:
+  mattermost-bleve:
+  ollama-data:
+  efferhub-data:
+  setup-state:
+  caddy-data:
+  caddy-config:

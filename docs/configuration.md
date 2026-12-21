@@ -16,6 +16,8 @@ Bot tokens are stored encrypted with `FERNET_KEY`. If a stored token cannot be d
 
 `OLLAMA_MODEL` is the default chat model when an agent does not set one. The example file uses `qwen3:1.7b`. The published studies used `qwen3:14b`.
 
+The Docker install reads `OLLAMA_URL`. Leave it empty to start an Ollama container. Set it to an existing server, such as `http://host.docker.internal:11434`, to use that server instead. See `docs/install.md`.
+
 Retrieval runs when an agent prompt contains `<ADDITIONAL_CONTEXT>`. Uploaded documents are chunked, embedded through Ollama, and stored as JSON under the data folder.
 
 ## Bots and agents
